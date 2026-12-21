@@ -1,0 +1,17 @@
+{
+  "name": "video-extract-studio",
+  "productName": "视频提取 Studio",
+  "version": "2.0.0",
+  "description": "视频提取 Studio · Windows 桌面版",
+  "author": "小拙",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "icon": "electron build/make-icon.js && python build/make-ico.py",
+    "dist": "electron-packager . \"视频提取 Studio\" --platform=win32 --arch=x64 --icon=build/icon.ico --out=dist --overwrite --asar --app-version=2.0.0 --ignore=\"^/_test\" --ignore=\"^/_pkg\" --ignore=\"^/build\" --ignore=\"^/dist\" --ignore=\"^/视频提取 Studio\" --ignore=\"^/使用说明\" --ignore=\"^/图标\""
+  },
+  "devDependencies": {
+    "electron": "^45.6.2"
+  }
+}

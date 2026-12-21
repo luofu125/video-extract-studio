@@ -1,0 +1,34 @@
+# 依赖（npm ci 可还原）
+node_modules/
+
+# 运行依赖二进制与模型：体积大，不进版本库
+bin/
+models/
+
+# 打包成品（发布用，解压即用，700MB+）
+视频提取 Studio/
+视频提取 Studio.lnk
+
+# 构建产物
+dist/
+out/
+_pkg/out/
+*.zip
+
+# 测试素材（大文件）
+_test/*.mp4
+_test/*.wav
+_test/subout/
+
+# 临时与日志
+_tmp/
+*.log
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 系统文件
+Thumbs.db
+desktop.ini
+.DS_Store
