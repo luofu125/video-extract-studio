@@ -3,27 +3,36 @@
 一个面向 Windows 的本地视频处理桌面工具：链接提取、文案提取、常用转码剪辑与内容运营工作台。
 全部转码由本地 ffmpeg 完成，不依赖任何外部运行环境。
 
-界面按 **ColorOS 17 设计语言**重做：近黑底 + 铜色强调、大字紧字距、等宽小标签、细线分隔、克制动效。
+界面按 **FlClash / prism_ui 设计语言**：Material You 色彩（铜色种子经 HCT 生成暗色色板）+ 表面层级 + 超椭圆圆角 + 物理动效。
 
 ---
 
 ## 界面语言
 
-设计令牌集中在 `renderer/styles.css` 顶部，换品牌色只改两行。
+界面按 **FlClash / prism_ui 设计语言**：Material You 色彩 + Apple 式交互。设计令牌集中在 `renderer/styles.css` 顶部 `:root`。
+
+**色板**：铜色种子 `#CE8B59` 经 HCT 生成整套暗色色板（prism_ui vivid 规则：强调色 tone 夹取 50–75、中性色 chroma ≤ 3、表面层级 tone 6/15/21/27）。
 
 | 令牌 | 值 | 用法 |
 |---|---|---|
-| `--bg` / `--bg-2` | `#07070A` / `#0B0B10` | 两档深色底 |
-| `--text` / `--muted` / `--dim` | `#F2F0EC` / `#A9A6A0` / `#6F6C67` | 三级文字 |
-| `--accent` / `--accent-2` | `#CE8B59` / `#E3B27C` | 铜色强调 |
-| `--grad-copper` | 铜色渐变 | 主按钮、进度条、当前项指示线 |
-| `--line` | `rgba(255,255,255,.09)` | 所有分隔线 |
-| `--ease` | `cubic-bezier(.22,.65,.24,1)` | 统一缓动 |
+| `--md-primary` / `--md-on-primary` | `#D79360` / `#301400` | 铜色强调 / 其上的文字 |
+| `--md-primary-container` | `#6C3A0E` | 铜色容器（标签、选中态） |
+| `--surface-page` | `#171310` | 页面底（tone 6） |
+| `--surface-card` | `#292522` | 卡片（tone 15） |
+| `--surface-block` | `#37322F` | 块 / 分组（tone 21） |
+| `--surface-inset` | `#443F3C` | 内嵌元素（tone 27） |
+| `--md-on-surface` / `--md-on-surface-variant` / `--md-outline` | `#FFF4EF` / `#D7C3B6` / `#9F8D82` | 三级文字 |
+| `--md-outline-variant` | `#4D4541` | 分隔线 |
+| `--md-error` / `--md-success` / `--md-warning` | `#FFB4AB` / `#3FD060` / `#FF9A49` | 状态色 |
+| `--shape-xl` / `--shape-md` / `--shape-full` | 24 / 16 / 1000 px | 圆角刻度（超椭圆 `corner-shape:squircle`） |
+| `--fs-*` / `--lh-*` / `--fw-*` | 规范字号表 13 档 | display 40 → caption2 11 |
+| `--ease-*` / `--dur-*` | M3 曲线与时长 | 200ms 通用、150ms 按压 |
 
-两条自守的规矩：
+三条纪律：
 
-1. **铜色只用在最该被看见的地方**——主操作按钮、当前导航项的指示线、任务进度、`远程预览` 标签。其余全靠字号、留白和细线拉层级。
-2. **每条光都要有信息**——输入框聚焦时的铜色光晕表示"输入落在这里"；`远程预览` 标签发光表示"这是网络流，不是本地文件"。答不出传达什么的光，不加。
+1. **中性色打底**——90% 面积是带微色相（chroma ≤ 3）的暖棕中性色；铜色只出现在选中态、开关、进度、主操作、图表线。
+2. **所有圆角都是超椭圆**——卡片 24/28、分组 26、输入 16、胶囊 full，全部配 `corner-shape:squircle`。
+3. **玻璃只用于悬浮层**——toast / 气泡 / 拖放遮罩用 `backdrop-filter: blur()` + 1px 高光描边近似。
 
 `prefers-reduced-motion` 下全部动效降到 0.01ms。
 
