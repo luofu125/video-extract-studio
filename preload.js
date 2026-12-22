@@ -103,4 +103,18 @@ contextBridge.exposeInMainWorld('api', {
   onPrefillOut: (cb) => {
     ipcRenderer.on('app:prefill-out', (_e, p) => cb(p));
   },
+
+  /* 应用更新 */
+  updaterCheck: () => ipcRenderer.invoke('updater:check'),
+  updaterDownload: () => ipcRenderer.invoke('updater:download'),
+  updaterCancel: () => ipcRenderer.invoke('updater:cancel'),
+  updaterInstall: () => ipcRenderer.invoke('updater:install'),
+  updaterState: () => ipcRenderer.invoke('updater:state'),
+  updaterOpenRelease: () => ipcRenderer.invoke('updater:open-release'),
+  onUpdaterState: (cb) => {
+    ipcRenderer.on('updater:state', (_e, s) => cb(s));
+  },
+  onUpdaterFound: (cb) => {
+    ipcRenderer.on('updater:found', (_e, r) => cb(r));
+  },
 });

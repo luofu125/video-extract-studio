@@ -61,6 +61,7 @@ const I = {
   link: '<path d="M9.5 14.5l5-5"/><path d="M12.5 6.2l1.6-1.6a3.6 3.6 0 0 1 5.1 5.1l-1.6 1.6"/><path d="M11.5 17.8l-1.6 1.6a3.6 3.6 0 0 1-5.1-5.1l1.6-1.6"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/>',
   about: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 10h6M9 14h4"/>',
+  refresh: '<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/>',
   audio: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="16.5" cy="16" r="2.6"/>',
   frame: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v14M16 5v14M3 10h5M3 14h5M16 10h5M16 14h5"/>',
   cover: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.4"/><path d="M4 17l4.5-4 3.5 3 3-2.5L20 17"/>',
@@ -822,6 +823,9 @@ async function init() {
   const ver = (info.version || '').replace(/\s+/g, ' ').replace(/^ffmpeg\s+version\s+/i, '');
   el.ffVersion.textContent = 'ffmpeg ' + ver.slice(0, 44);
   el.envInfo.textContent = info.ffmpeg;
+  // 标题栏版本胶囊跟随 app 版本（package.json）
+  const verPill = $('verPill');
+  if (verPill && info.appVersion) verPill.textContent = 'v' + info.appVersion;
 
   renderNav();
   selectTool('info');
@@ -841,6 +845,7 @@ async function init() {
   }
 
   bindSubView();
+  bindUpdater();
 }
 
 /* ==================================================================
@@ -983,6 +988,22 @@ function renderAbout() {
           <span class="about-badge lic">GPL-3.0</span>
         </div>
         <p class="about-tagline">面向 Windows 的本地视频处理桌面工具，简单易用。</p>
+        <button class="about-check" id="aboutCheck" type="button">
+          ${svg(I.refresh)}<span id="aboutCheckLabel">检查更新</span>
+        </button>
+        <div class="about-check-msg" id="aboutCheckMsg" hidden></div>
+      </div>
+
+      <div class="about-sec-title">更新</div>
+      <div class="about-group">
+        <div class="about-row about-row-static">
+          <span class="about-ic">${svg(I.refresh)}</span>
+          <span class="about-txt"><b>自动检查更新</b><em>启动时检查一次，发现新版本会提示</em></span>
+          <label class="switch" title="自动检查更新">
+            <input type="checkbox" id="autoUpd">
+            <span class="sw-track"><span class="sw-thumb"></span></span>
+          </label>
+        </div>
       </div>
 
       <div class="about-sec-title">更多</div>
@@ -992,8 +1013,191 @@ function renderAbout() {
       <div class="about-group about-disc">${terms}</div>
     </div>`;
 
-  el.form.querySelectorAll('.about-row').forEach((b) => {
+  el.form.querySelectorAll('.about-row[data-url]').forEach((b) => {
     b.onclick = () => window.api.openPath(b.dataset.url);
+  });
+
+  const chk = $('aboutCheck');
+  if (chk) chk.onclick = onCheckUpdateClick;
+  const sw = $('autoUpd');
+  if (sw) {
+    window.api.getConfig().then((c) => { sw.checked = c.autoCheckUpdate !== false; }).catch(() => {});
+    sw.onchange = () => window.api.setConfig({ autoCheckUpdate: sw.checked });
+  }
+  updSyncAbout();
+}
+
+/* ---------- 更新状态与对话框 ---------- */
+const upd = { state: { status: 'idle' }, release: null, auto: false, dialog: null, msgTimer: 0 };
+
+function updStatusLabel() {
+  const s = upd.state.status;
+  if (s === 'checking') return '检查中…';
+  if (s === 'downloading') return `下载中 ${Math.floor(((upd.state.received || 0) / Math.max(1, upd.state.total || 1)) * 100)}%`;
+  if (s === 'verifying') return '校验中…';
+  if (s === 'ready') return '更新已就绪';
+  if (s === 'installing') return '正在安装…';
+  return '检查更新';
+}
+
+function updSyncAbout() {
+  const label = $('aboutCheckLabel');
+  const btn = $('aboutCheck');
+  if (!btn || !label) return;
+  const busy = ['checking', 'downloading', 'verifying', 'installing'].includes(upd.state.status);
+  label.textContent = updStatusLabel();
+  btn.disabled = busy;
+  btn.classList.toggle('busy', busy);
+}
+
+function updShowMsg(text, isErr) {
+  const m = $('aboutCheckMsg');
+  if (!m) return;
+  m.textContent = text;
+  m.hidden = !text;
+  m.classList.toggle('err', !!isErr);
+  clearTimeout(upd.msgTimer);
+  if (text) upd.msgTimer = setTimeout(() => { m.hidden = true; }, 5000);
+}
+
+async function onCheckUpdateClick() {
+  upd.auto = false;
+  const r = await window.api.updaterCheck();
+  if (!r || !r.ok) {
+    if (r && r.busy) return;
+    updShowMsg('检查失败：' + ((r && r.error) || '网络异常'), true);
+    return;
+  }
+  if (r.release && r.release.newer) {
+    upd.release = r.release;
+    updOpenDialog();
+  } else {
+    updShowMsg('已是最新版本 v' + ((r.release && r.release.current) || ''));
+  }
+}
+
+function updOpenDialog() {
+  updCloseDialog();
+  const mask = document.createElement('div');
+  mask.className = 'wb-mask';
+  mask.id = 'updMask';
+  mask.innerHTML = '<div class="wb-dialog upd-dialog" id="updDialog"></div>';
+  document.body.appendChild(mask);
+  upd.dialog = mask;
+  updRenderDialog();
+}
+
+function updCloseDialog() {
+  if (upd.dialog) { upd.dialog.remove(); upd.dialog = null; }
+}
+
+function updRenderDialog() {
+  if (!upd.dialog) return;
+  const box = $('updDialog');
+  if (!box) return;
+  const rel = upd.release || {};
+  const s = upd.state;
+  const st = s.status;
+  const fmtMB = (n) => ((n || 0) / 1048576).toFixed(1) + ' MB';
+  const pct = s.total ? Math.min(100, Math.floor(((s.received || 0) / s.total) * 100)) : 0;
+  let html = '';
+
+  if (st === 'available' || st === 'idle' || st === 'latest') {
+    const notes = (rel.notes || '').trim();
+    html = `
+      <div class="upd-title">发现新版本 ${escapeHtml(rel.tag || rel.latest || '')}</div>
+      ${notes ? `<div class="upd-notes">${escapeHtml(notes)}</div>` : ''}
+      <div class="upd-meta">当前 v${escapeHtml(rel.current || '')} → 新版本 v${escapeHtml(rel.latest || '')}${rel.setupSize ? ' · 安装包 ' + fmtMB(rel.setupSize) : ''}</div>
+      <div class="wb-dialog-acts">
+        <button class="ghost upd-btn" data-act="later" type="button">稍后</button>
+        ${rel.canSelfUpdate
+          ? '<button class="primary upd-btn" data-act="download" type="button">立即更新</button>'
+          : '<button class="primary upd-btn" data-act="open" type="button">前往下载</button>'}
+      </div>`;
+  } else if (st === 'downloading') {
+    html = `
+      <div class="upd-title">正在下载更新 ${escapeHtml(rel.tag || '')}</div>
+      <div class="upd-bar"><i style="width:${pct}%"></i></div>
+      <div class="upd-meta">${pct}% · ${fmtMB(s.received)} / ${fmtMB(s.total || rel.setupSize)}</div>
+      <div class="wb-dialog-acts">
+        <button class="ghost upd-btn" data-act="cancel" type="button">取消</button>
+      </div>`;
+  } else if (st === 'verifying') {
+    html = `
+      <div class="upd-title">正在校验安装包…</div>
+      <div class="upd-bar"><i style="width:100%"></i></div>
+      <div class="upd-meta">${escapeHtml(s.message || '')}</div>`;
+  } else if (st === 'ready') {
+    html = `
+      <div class="upd-title">更新已就绪</div>
+      <div class="upd-meta">v${escapeHtml(s.version || rel.latest || '')} 已下载并通过 SHA-256 校验。点击立即安装，应用会退出并自动重启。</div>
+      <div class="wb-dialog-acts">
+        <button class="ghost upd-btn" data-act="later" type="button">稍后</button>
+        <button class="primary upd-btn" data-act="install" type="button">立即安装</button>
+      </div>`;
+  } else if (st === 'installing') {
+    html = `
+      <div class="upd-title">正在安装更新…</div>
+      <div class="upd-meta">应用即将退出，安装完成后会自动启动新版本。</div>`;
+  } else if (st === 'error') {
+    html = `
+      <div class="upd-title">更新失败</div>
+      <div class="upd-meta err">${escapeHtml(s.message || '未知错误')}</div>
+      <div class="wb-dialog-acts">
+        <button class="ghost upd-btn" data-act="open" type="button">前往下载</button>
+        <button class="ghost upd-btn" data-act="close" type="button">关闭</button>
+        <button class="primary upd-btn" data-act="retry" type="button">重试</button>
+      </div>`;
+  } else {
+    html = '<div class="wb-dialog-acts"><button class="ghost upd-btn" data-act="close" type="button">关闭</button></div>';
+  }
+
+  box.innerHTML = html;
+  box.querySelectorAll('.upd-btn').forEach((b) => {
+    b.onclick = () => onUpdDialogAct(b.dataset.act);
+  });
+}
+
+async function onUpdDialogAct(act) {
+  if (act === 'later' || act === 'close') {
+    if (act === 'later' && upd.auto) {
+      // 自动检查时点「稍后」视为不再提醒：关掉自动检查开关
+      await window.api.setConfig({ autoCheckUpdate: false });
+      const sw = $('autoUpd');
+      if (sw) sw.checked = false;
+    }
+    updCloseDialog();
+    return;
+  }
+  if (act === 'download' || act === 'retry') {
+    upd.auto = false;
+    window.api.updaterDownload();
+    return;
+  }
+  if (act === 'cancel') {
+    window.api.updaterCancel();
+    return;
+  }
+  if (act === 'install') {
+    window.api.updaterInstall();
+    return;
+  }
+  if (act === 'open') {
+    window.api.updaterOpenRelease();
+  }
+}
+
+function bindUpdater() {
+  window.api.onUpdaterState((s) => {
+    upd.state = s || { status: 'idle' };
+    updSyncAbout();
+    if (upd.dialog) updRenderDialog();
+  });
+  window.api.onUpdaterFound((r) => {
+    if (!r || !r.release || !r.release.newer) return;
+    upd.release = r.release;
+    upd.auto = !!r.auto;
+    updOpenDialog();
   });
 }
 

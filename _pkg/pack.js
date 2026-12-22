@@ -18,7 +18,7 @@ packager({
   overwrite: true,
   asar: true,
   prune: true,
-  appVersion: '2.0.0',
+  appVersion: '2.1.0',
   // 直连 github 会 ECONNRESET，直接喂本地缓存的 electron zip
   electronZipDir: process.env.ELECTRON_ZIP_DIR || undefined,
   appCopyright: '小拙',

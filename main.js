@@ -13,6 +13,7 @@ const { fetchToFile, humanSpeed } = require('./downloader');
 const asr = require('./asr');
 const ytdlp = require('./ytdlp');
 const wb = require('./workbench');
+const { Updater } = require('./updater');
 
 // 解析完直接预览，不需要用户再点一次播放（必须在 app ready 之前设置）
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -20,6 +21,7 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 let win = null;
 let FFMPEG = 'ffmpeg';
 let FFPROBE = 'ffprobe';
+let updater = null;
 
 const tasks = new Map();
 const downloads = new Map();
@@ -221,6 +223,11 @@ function createWindow() {
       }, 1600);
     }
 
+    // 启动后自动检查一次更新（不阻塞界面；--shot 自检跳过）
+    if (!shotPathFromArgv()) {
+      setTimeout(() => autoCheckUpdate(), 3000);
+    }
+
     const shot = shotPathFromArgv();
     if (shot) {
       const delayArg = process.argv.find((a) => a.startsWith('--shotdelay='));
@@ -302,7 +309,7 @@ app.whenReady().then(() => {
   // 系统是浅色时会在深色界面里弹出一块白，必须显式压成 dark。
   nativeTheme.themeSource = 'dark';
 
-  if (process.platform === 'win32') app.setAppUserModelId('com.internal.videoextract');
+  if (process.platform === 'win32') app.setAppUserModelId('com.luofu125.videoextract');
   FFMPEG = resolveBin('ffmpeg');
   FFPROBE = resolveBin('ffprobe');
   registerMediaProtocol();
@@ -316,6 +323,14 @@ app.whenReady().then(() => {
   } catch (_) {
     wb.setRoot(path.join(app.getPath('documents'), '内容工作台'));
   }
+
+  updater = new Updater({ userDataDir: app.getPath('userData'), appVersion: app.getVersion() });
+  updater.on('state', (s) => {
+    for (const w of BrowserWindow.getAllWindows()) {
+      if (!w.isDestroyed()) w.webContents.send('updater:state', s);
+    }
+  });
+  updater.settle();
 
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
@@ -1352,7 +1367,7 @@ function writeConfig(c) {
 
 ipcMain.handle('config:get', async () => {
   const c = readConfig();
-  return { customEndpoint: c.customEndpoint || '' };
+  return { customEndpoint: c.customEndpoint || '', autoCheckUpdate: c.autoCheckUpdate !== false };
 });
 
 ipcMain.handle('config:set', async (_e, patch) => {
@@ -1360,6 +1375,52 @@ ipcMain.handle('config:set', async (_e, patch) => {
   const ok = writeConfig(c);
   setCustomEndpoint(c.customEndpoint || '');
   return { ok, customEndpoint: c.customEndpoint || '' };
+});
+
+/* ------------------------------------------------------------------ *
+ * 应用更新（仿 FlClash：查 GitHub Releases → semver 比较 → 下载校验 → 静默安装）
+ * ------------------------------------------------------------------ */
+async function autoCheckUpdate() {
+  if (!updater) return;
+  try {
+    const c = readConfig();
+    if (c.autoCheckUpdate === false) return;
+    const r = await updater.check();
+    if (r.ok && r.release && r.release.newer && win && !win.isDestroyed()) {
+      win.webContents.send('updater:found', { release: r.release, auto: true });
+    }
+  } catch (_) { /* 自动检查失败静默 */ }
+}
+
+ipcMain.handle('updater:check', async () => {
+  if (!updater) return { ok: false, error: '更新模块未初始化' };
+  return updater.check();
+});
+
+ipcMain.handle('updater:download', async () => {
+  if (!updater) return { ok: false, error: '更新模块未初始化' };
+  return updater.download();
+});
+
+ipcMain.handle('updater:cancel', async () => {
+  if (!updater) return { ok: false };
+  return updater.cancel();
+});
+
+ipcMain.handle('updater:install', async () => {
+  if (!updater) return { ok: false, error: '更新模块未初始化' };
+  const r = updater.install();
+  if (r.ok) setTimeout(() => app.quit(), 400);
+  return r;
+});
+
+ipcMain.handle('updater:state', async () => (updater ? updater.state : { status: 'idle' }));
+
+ipcMain.handle('updater:open-release', async () => {
+  const url = (updater && updater.release && updater.release.htmlUrl)
+    || 'https://github.com/luofu125/video-extract-studio/releases/latest';
+  await shell.openExternal(url);
+  return true;
 });
 
 /* ------------------------------------------------------------------ *

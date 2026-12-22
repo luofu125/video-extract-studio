@@ -1,13 +1,18 @@
 ﻿Unicode true
 !include "MUI2.nsh"
+!include "FileFunc.nsh"
+!include "StrFunc.nsh"
+${Using:StrFunc} StrStr
 
 !define APP_NAME "视频提取 Studio"
 !define APP_EXE "视频提取 Studio.exe"
-!define APP_VERSION "2.0.0"
+!define APP_VERSION "2.1.0"
 !define APP_PUBLISHER "小拙"
 !define APP_ID "VideoExtractStudio"
 !define APP_URL "https://github.com/luofu125/video-extract-studio"
 !define APP_REG_UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}"
+
+Var UpdateFromPid
 
 Name "${APP_NAME}"
 OutFile "E:/涌现/发布/VideoExtractStudio-${APP_VERSION}-windows-amd64-setup.exe"
@@ -15,7 +20,7 @@ InstallDir "$LOCALAPPDATA\Programs\VideoExtractStudio"
 InstallDirRegKey HKCU "Software\${APP_ID}" "InstallDir"
 RequestExecutionLevel user
 
-VIProductVersion "2.0.0.0"
+VIProductVersion "2.1.0.0"
 VIAddVersionKey "ProductName" "${APP_NAME}"
 VIAddVersionKey "FileDescription" "${APP_NAME} 安装程序"
 VIAddVersionKey "CompanyName" "${APP_PUBLISHER}"
@@ -41,8 +46,32 @@ VIAddVersionKey "ProductVersion" "${APP_VERSION}"
 
 !insertmacro MUI_LANGUAGE "SimpChinese"
 
+; 应用内更新时带 /updatefrom=<pid> 启动：等旧进程退出再覆盖，装完自动重启
+Function .onInit
+  ${GetParameters} $R0
+  ${GetOptions} $R0 "/updatefrom=" $UpdateFromPid
+FunctionEnd
+
+; 轮询旧进程是否还在（最多 15 秒）；用 tasklist 判断，不依赖 System 插件
+Function WaitForOldProcess
+  StrCmp $UpdateFromPid "" done
+  StrCpy $R3 0
+  loop:
+    nsExec::ExecToStack 'tasklist /FI "PID eq $UpdateFromPid" /NH'
+    Pop $0
+    Pop $1
+    ${StrStr} $2 $1 "$UpdateFromPid"
+    StrCmp $2 "" done
+    Sleep 500
+    IntOp $R3 $R3 + 1
+    IntCmp $R3 30 done loop done
+    Goto loop
+  done:
+FunctionEnd
+
 Section "安装 ${APP_NAME}" SecInstall
   SectionIn RO
+  Call WaitForOldProcess
   SetOutPath "$INSTDIR"
   File /r "..\视频提取 Studio\*"
   CreateDirectory "$SMPROGRAMS\${APP_NAME}"
@@ -60,6 +89,9 @@ Section "安装 ${APP_NAME}" SecInstall
   WriteRegStr HKCU "${APP_REG_UNINSTALL}" "URLInfoAbout" "${APP_URL}"
   WriteRegDWORD HKCU "${APP_REG_UNINSTALL}" "NoModify" 1
   WriteRegDWORD HKCU "${APP_REG_UNINSTALL}" "NoRepair" 1
+  StrCmp $UpdateFromPid "" noRestart
+  Exec '"$INSTDIR\${APP_EXE}"'
+  noRestart:
 SectionEnd
 
 Section "Uninstall"

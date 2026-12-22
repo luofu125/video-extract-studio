@@ -11,7 +11,7 @@ import zipfile
 from pathlib import Path
 
 SRC = Path(r"E:\视频提取")
-OUT = Path(r"E:\涌现\发布\VideoExtractStudio-2.0.0-windows-amd64-portable.zip")
+OUT = Path(r"E:\涌现\发布\VideoExtractStudio-2.1.0-windows-amd64-portable.zip")
 
 # 发布内容白名单（相对 SRC）
 INCLUDE = ("视频提取 Studio", "使用说明.txt", "图标.png")
