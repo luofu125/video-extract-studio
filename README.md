@@ -9,6 +9,7 @@
 [![Release](https://img.shields.io/github/v/release/luofu125/video-extract-studio?style=flat-square&label=release)](https://github.com/luofu125/video-extract-studio/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/luofu125/video-extract-studio/total?style=flat-square&logo=github)](https://github.com/luofu125/video-extract-studio/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20x64-0078D4?style=flat-square&logo=windows&logoColor=white)](#下载)
+[![License](https://img.shields.io/github/license/luofu125/video-extract-studio?style=flat-square)](LICENSE)
 
 [下载](#下载) · [功能](#功能) · [使用](#使用) · [从源码构建](#从源码构建) · [更新日志](CHANGELOG.md)
 
@@ -81,4 +82,16 @@ makensis installer.nsi           # 生成安装包（需要 NSIS 3）
 
 ## 许可
 
-本项目未附加开源许可证。
+以 [GPL-3.0](LICENSE) 协议发布，并附有署名要求：分发本软件或其修改版本时，须标明原仓库地址 https://github.com/luofu125/video-extract-studio ，并同样以 GPL-3.0 协议提供源代码。
+
+## 免责声明
+
+- **软件性质**：本软件是一款本地视频处理桌面工具，仅提供链接提取、文案提取、转码剪辑与内容工作台等本地工具功能，不提供任何视频托管、下载代理或内容服务。
+- **使用说明**：任何人基于本软件开展的商业活动（付费分发、捆绑销售或作为商业服务的组成部分）与本软件的开发者无关，开发者不为其提供背书、支持或担保。你须自行遵守所在国家或地区的法律法规，因违法使用本软件产生的后果由你自行承担。
+- **用户责任**：你应自行确认使用本软件在你所在国家或地区是合法的，并对使用本软件的全部行为及其后果独立承担法律责任。你通过本软件下载、处理、发布的任何内容，其版权、授权与合规性由你自行负责。
+- **第三方内容**：通过本软件访问的第三方网站、平台接口、链接、媒体内容及外部资源均由第三方提供，开发者无法也不会对其合法性、准确性、安全性和可用性进行审查或担保。因使用第三方内容导致的任何损失，由你与第三方自行解决。
+- **无担保声明**：本软件按“现状”和“可用”的原则提供，不附带任何明示或默示的担保。
+- **责任限制**：在适用法律允许的最大范围内，开发者及所有贡献者均不对因使用或无法使用本软件而产生的任何直接、间接、偶然、特殊、惩罚性或后果性损害承担责任。
+- **数据收集与隐私**：本软件不会收集或上传你的文件、链接、字幕、工作台数据、配置或日志，这些数据仅保存在你的设备本地；仅在您使用相应功能时访问外部网络（解析链接、更新 yt-dlp、下载语音模型、AI 拆解）；未集成任何数据统计或崩溃上报服务。
+- **声明变更**：本声明可能随版本更新而修订，以每个版本附带的内容为准。
+- **与开源协议的关系**：本声明是对软件性质、风险与责任的说明，不是 GPL-3.0 之外的附加条款（署名要求除外）；两者不一致时，以 GPL-3.0 为准。

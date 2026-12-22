@@ -60,6 +60,7 @@ function escFilterText(s) {
 const I = {
   link: '<path d="M9.5 14.5l5-5"/><path d="M12.5 6.2l1.6-1.6a3.6 3.6 0 0 1 5.1 5.1l-1.6 1.6"/><path d="M11.5 17.8l-1.6 1.6a3.6 3.6 0 0 1-5.1-5.1l1.6-1.6"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/>',
+  about: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 10h6M9 14h4"/>',
   audio: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="16.5" cy="16" r="2.6"/>',
   frame: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v14M16 5v14M3 10h5M3 14h5M16 10h5M16 14h5"/>',
   cover: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.4"/><path d="M4 17l4.5-4 3.5 3 3-2.5L20 17"/>',
@@ -712,10 +713,20 @@ const TOOLS = [
     fields: [],
     custom: true,
   },
+  /* ---------------- 关于 ---------------- */
+  {
+    id: 'about',
+    name: '关于',
+    group: '关于',
+    icon: 'about',
+    desc: '版本信息、开源许可与免责声明',
+    fields: [],
+    custom: true,
+  },
 ];
 
 // 内容工作台放最前：它是日常入口，视频工具是它上游的取材环节
-const GROUPS = ['内容', '链接', '分析', '提取', '转换', '画面', '时间'];
+const GROUPS = ['内容', '链接', '分析', '提取', '转换', '画面', '时间', '关于'];
 
 /* ==================================================================
  * 状态
@@ -860,7 +871,9 @@ function selectTool(id) {
   state.tool = id;
   const tool = TOOLS.find((t) => t.id === id);
   document.querySelectorAll('.nav-item').forEach((n) => {
-    n.classList.toggle('active', n.dataset.id === id);
+    const on = n.dataset.id === id;
+    n.classList.toggle('active', on);
+    if (on) n.scrollIntoView({ block: 'nearest' });
   });
   el.toolTitle.textContent = tool.name;
   el.toolDesc.textContent = tool.desc;
@@ -868,7 +881,7 @@ function selectTool(id) {
   // 切工具一律回到常规工作区（文案提取视图由「解析文案」单独推进）
   showSubView(false);
   // 文案提取与内容工作台不需要预览舞台，把纵向空间留给表单
-  el.stage.hidden = id === 'subtitle' || tool.group === '内容';
+  el.stage.hidden = id === 'subtitle' || tool.group === '内容' || tool.group === '关于';
 
   state.values = {};
   for (const f of tool.fields) state.values[f.key] = clone(f.default);
@@ -907,7 +920,89 @@ function renderForm() {
   }
 }
 
+/* ==================================================================
+ * 关于
+ * ================================================================== */
+const ABOUT_LINKS = [
+  { name: '项目', url: 'https://github.com/luofu125/video-extract-studio', icon: 'about' },
+  { name: 'ffmpeg / ffprobe', url: 'https://ffmpeg.org/', icon: 'frame' },
+  { name: 'yt-dlp', url: 'https://github.com/yt-dlp/yt-dlp', icon: 'cloud' },
+  { name: 'whisper.cpp', url: 'https://github.com/ggml-org/whisper.cpp', icon: 'subtitle' },
+  { name: 'Electron', url: 'https://www.electronjs.org/', icon: 'pip' },
+  { name: '设计语言 · FlClash / prism_ui', url: 'https://github.com/concord-net/FlClash', icon: 'cover' },
+];
+
+const DISCLAIMER = [
+  ['软件性质',
+    '本软件是一款本地视频处理桌面工具，仅提供链接提取、文案提取、转码剪辑与内容工作台等本地工具功能，不提供任何视频托管、下载代理或内容服务。'],
+  ['使用说明',
+    '任何人基于本软件开展的商业活动，包括付费分发、捆绑销售或作为商业服务的组成部分，均与本软件的开发者无关，开发者不为其提供背书、支持或担保。\n\n你须自行遵守所在国家或地区的法律法规，因违法使用本软件产生的后果由你自行承担。'],
+  ['用户责任',
+    '你应自行确认使用本软件在你所在国家或地区是合法的，并对使用本软件的全部行为及其后果独立承担法律责任。\n\n你通过本软件下载、处理、发布的任何内容，其版权、授权与合规性由你自行负责；请勿用于侵犯他人著作权或其他合法权益的用途。'],
+  ['第三方内容',
+    '通过本软件访问的第三方网站、平台接口、链接、媒体内容及外部资源均由第三方提供，开发者无法也不会对其合法性、准确性、安全性和可用性进行审查或担保。\n\n因使用第三方内容导致的数据泄露、财产损失、账号封禁或其他任何损失，由你与第三方自行解决，开发者不承担任何责任。'],
+  ['无担保声明',
+    '本软件按“现状”和“可用”的原则提供，不附带任何明示或默示的担保，包括但不限于适销性、特定用途适用性、不侵权以及持续可用、无错误、无安全漏洞的担保。\n\n开发者不保证本软件能满足你的需求，也不保证本软件的运行不会中断或不会出现错误。'],
+  ['责任限制',
+    '在适用法律允许的最大范围内，开发者及所有贡献者均不对因使用或无法使用本软件而产生的任何直接、间接、偶然、特殊、惩罚性或后果性损害承担责任，包括但不限于数据丢失、设备损坏、业务中断、利润损失或因此引起的任何法律纠纷，即使已被告知发生此类损害的可能性。'],
+  ['数据收集与隐私',
+    '本软件不会收集或上传你的文件、链接、字幕、工作台数据、配置或日志，这些数据仅保存在你的设备本地，开发者无法获取。\n\n本软件只会在你使用相应功能时访问外部网络，例如解析链接时访问对应平台、更新 yt-dlp 时访问 GitHub、下载语音模型时访问模型镜像，或使用 AI 拆解时访问你配置的服务。\n\n本软件未集成任何数据统计或崩溃上报服务。'],
+  ['开源协议',
+    '本软件以 GPL-3.0 协议开源，并附有署名要求：你可以依该协议运行、研究、修改和分发本软件；分发本软件或其修改版本时，须标明原仓库地址 https://github.com/luofu125/video-extract-studio ，并同样以 GPL-3.0 协议提供源代码。\n\n本软件包含的第三方组件（ffmpeg、ffprobe、yt-dlp、whisper.cpp、Electron 等）分别遵循其各自的开源协议。'],
+  ['声明变更',
+    '本声明可能随版本更新而修订，以每个版本附带的内容为准。'],
+  ['与开源协议的关系',
+    '本声明是对软件性质、风险与责任的说明，不是 GPL-3.0 之外的附加条款（署名要求除外），也不限制该协议授予你的运行、复制、修改和分发等任何权利；两者不一致时，以 GPL-3.0 为准。'],
+];
+
+function renderAbout() {
+  const ver = (state.appInfo && state.appInfo.appVersion) || '2.0.0';
+  const rows = ABOUT_LINKS.map((it) => `
+    <button class="about-row" type="button" data-url="${escapeHtml(it.url)}">
+      <span class="about-ic">${svg(I[it.icon])}</span>
+      <span class="about-txt">
+        <b>${escapeHtml(it.name)}</b>
+        <em>${escapeHtml(it.url.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</em>
+      </span>
+      <svg class="about-ext" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>`).join('');
+
+  const terms = DISCLAIMER.map(([title, body]) => `
+    <div class="about-term">
+      <b>${escapeHtml(title)}</b>
+      ${body.split('\n\n').map((p) => `<p>${escapeHtml(p)}</p>`).join('')}
+    </div>`).join('');
+
+  el.form.innerHTML = `
+    <div class="about">
+      <div class="about-hero">
+        <img class="about-icon" src="../assets/icon.png" alt="" draggable="false">
+        <div class="about-name">视频提取 Studio</div>
+        <div class="about-badges">
+          <span class="about-badge ver">v${escapeHtml(ver)}</span>
+          <span class="about-badge lic">GPL-3.0</span>
+        </div>
+        <p class="about-tagline">面向 Windows 的本地视频处理桌面工具，简单易用。</p>
+      </div>
+
+      <div class="about-sec-title">更多</div>
+      <div class="about-group">${rows}</div>
+
+      <div class="about-sec-title">免责声明</div>
+      <div class="about-group about-disc">${terms}</div>
+    </div>`;
+
+  el.form.querySelectorAll('.about-row').forEach((b) => {
+    b.onclick = () => window.api.openPath(b.dataset.url);
+  });
+}
+
 function renderCustom(tool) {
+  if (tool.id === 'about') {
+    renderAbout();
+    return;
+  }
+
   if (tool.id === 'url-extract') {
     renderUrlTool();
     return;

@@ -345,6 +345,7 @@ ipcMain.handle('app:info', async () => {
     version,
     ytdlp: !!ytdlp.findYtdlp(),
     platform: process.platform,
+    appVersion: app.getVersion(),
   };
 });
 
