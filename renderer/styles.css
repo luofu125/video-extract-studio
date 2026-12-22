@@ -409,6 +409,9 @@ input,select{font:inherit;color:inherit}
   padding-bottom:8px;
   display:flex;flex-direction:column;gap:20px;
 }
+/* form 是 flex 列容器：子项（尤其是 overflow:hidden 的 details 面板）不能被压缩，
+   否则展开后内容溢出被裁、scrollHeight 不涨、滚不动 */
+.form > *{flex-shrink:0}
 
 /* 自定义工具底部固定的保存位置行 */
 .formfoot{

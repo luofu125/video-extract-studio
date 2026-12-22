@@ -1370,6 +1370,14 @@ function renderUrlTool() {
     setUrlStatus(r.ok ? (v ? '解析服务已保存' : '已清空解析服务') : '保存失败', !r.ok);
   };
 
+  // 面板在页面底部：展开后把整块滚进视口，否则输入框/保存按钮会被裁在可视区外
+  const svcBox = $('svcBox');
+  if (svcBox) {
+    svcBox.addEventListener('toggle', () => {
+      if (svcBox.open) svcBox.scrollIntoView({ block: 'end', behavior: 'smooth' });
+    });
+  }
+
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); doParseUrl(); }
   });
