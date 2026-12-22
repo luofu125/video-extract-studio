@@ -847,6 +847,9 @@ async function init() {
 
   bindSubView();
   bindUpdater();
+
+  // --tool=about 直接启动时，关于页可能在 appInfo 就绪前就渲染了（版本号回落成默认值），补一次重渲染
+  if (state.tool === 'about') renderAbout();
 }
 
 /* ==================================================================

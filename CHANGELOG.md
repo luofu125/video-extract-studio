@@ -1,5 +1,24 @@
 # Changelog
 
+## v2.1.1 — 2026-12-22
+
+### 修复
+
+- 抖音解析顺序调整：先页面截流，yt-dlp 挪到兜底；直链不再加载页面。
+- 内容工作台「一键拆解」前保存参数补 `payload` 包裹。
+- 拖拽载入改用 `webUtils.getPathForFile`（Electron 32+ 已移除 `File.path`）。
+- whisper.cpp 始终传 `-l`（自动识别显式传 `auto`），修复识别/翻译按英文解码的问题。
+- 刷新进度序号多 +1 的问题。
+- 工作台写入串行队列 + 长任务按 id 合并，避免整份 state 覆盖；Markdown 镜像只删自己写过的文件、文件名加 id 前缀、旧命名自动迁移。
+
+### 优化
+
+- 解析结果缓存（签名类 5 分钟 / 稳定类 6 小时，≤200 条）、probe 缓存（LRU 100）、ASR 转录/翻译缓存（≤200MB LRU）、预览转封装缓存（2GB LRU）。
+- 临时目录启动清 24 小时前残留、退出全清；Chromium 磁盘缓存封顶（50MB / 20MB）。
+- 下载器扩容阈值 6MB/s → 1.5MB/s、最多 24 线程、256KB 块；`app:info` 异步 + 缓存；whisper 线程用 `os.availableParallelism`。
+- 打包体积：默认只随包 `ggml-base-q5_1.bin`（small 及以上首次使用时在线下载）；Chromium locales 裁到 4 个；安装包改 LZMA solid。成品 722MB → 551MB，安装包 406MB → 216MB。
+- 删除过期的 `_pkg/app.js`。
+
 ## v2.1.0 — 2026-12-22
 
 ### 新增

@@ -10,7 +10,7 @@ SetCompressorDictSize 64
 
 !define APP_NAME "视频提取 Studio"
 !define APP_EXE "视频提取 Studio.exe"
-!define APP_VERSION "2.1.0"
+!define APP_VERSION "2.1.1"
 !define APP_PUBLISHER "小拙"
 !define APP_ID "VideoExtractStudio"
 !define APP_URL "https://github.com/luofu125/video-extract-studio"
@@ -24,7 +24,7 @@ InstallDir "$LOCALAPPDATA\Programs\VideoExtractStudio"
 InstallDirRegKey HKCU "Software\${APP_ID}" "InstallDir"
 RequestExecutionLevel user
 
-VIProductVersion "2.1.0.0"
+VIProductVersion "2.1.1.0"
 VIAddVersionKey "ProductName" "${APP_NAME}"
 VIAddVersionKey "FileDescription" "${APP_NAME} 安装程序"
 VIAddVersionKey "CompanyName" "${APP_PUBLISHER}"
