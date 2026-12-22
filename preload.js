@@ -1,10 +1,13 @@
 'use strict';
 
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('api', {
   info: () => ipcRenderer.invoke('app:info'),
   ytdlpSites: () => ipcRenderer.invoke('ytdlp:sites'),
+
+  // Electron 32+ 移除了 File.path：拖进来的文件要在这里用 webUtils 取真实路径
+  pathForFile: (file) => { try { return webUtils.getPathForFile(file); } catch (_) { return ''; } },
 
   openMedia: (multi) => ipcRenderer.invoke('dialog:openMedia', !!multi),
   openDir: () => ipcRenderer.invoke('dialog:openDir'),

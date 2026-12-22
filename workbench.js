@@ -41,8 +41,25 @@ const EMPTY = () => ({
 
 let rootDir = '';
 
-function setRoot(dir) { rootDir = dir; }
+function setRoot(dir) { rootDir = dir; mirrorCache.clear(); }
 function getRoot() { return rootDir; }
+
+/* ---------------- Markdown 镜像：改名安全 + 只删自己写过的文件 ---------------- */
+let mirrorCache = new Map();           // `${dir}|${file}` → 上次写入的正文（内容没变就不重复写盘）
+const MANIFEST_NAME = '.mirror-manifest.json';
+
+async function readMirrorManifest() {
+  try { return JSON.parse(await fsp.readFile(path.join(rootDir, MANIFEST_NAME), 'utf8')); } catch (_) { return null; }
+}
+async function writeMirrorManifest(m) {
+  try { await fsp.writeFile(path.join(rootDir, MANIFEST_NAME), JSON.stringify(m), 'utf8'); } catch (_) {}
+}
+async function putMirror(dir, file, body) {
+  const k = dir + '|' + file;
+  if (mirrorCache.get(k) === body) return;   // 内容没变：跳过写盘
+  await fsp.writeFile(path.join(dir, file), body, 'utf8').catch(() => {});
+  mirrorCache.set(k, body);
+}
 
 function statePath() { return path.join(rootDir, 'state.json'); }
 
@@ -98,10 +115,14 @@ async function mirror(s) {
   }
 
   const written = { accounts: new Set(), virals: new Set(), drafts: new Set(), materials: new Set() };
+  const oldManifest = await readMirrorManifest();
+  // 旧命名升级：<标题>.md（旧）→ <id> <标题>.md（新）。内容完全相同时删掉旧文件
+  const legacyChecks = [];
 
   for (const a of s.accounts) {
-    const file = `${safeName(a.name)}.md`;
+    const file = `${a.id} ${safeName(a.name)}.md`;
     written.accounts.add(file);
+    legacyChecks.push({ dir: dirs.accounts, legacy: `${safeName(a.name)}.md`, file });
     const samples = (a.samples || []).map((x, i) => (
       `${i + 1}. **${x.title || '未命名'}**　赞 ${x.like || 0} / 评 ${x.comment || 0} / 藏 ${x.collect || 0} / 转 ${x.share || 0}\n`
       + `   ${x.url || ''}${x.at ? `　（${x.at}）` : ''}`
@@ -122,12 +143,13 @@ async function mirror(s) {
       + `- 状态：${a.status === 'paused' ? '暂停' : '监控中'}\n`
       + `- 为什么关注：${a.why || '—'}\n\n`
       + `## 本地样本\n\n${samples || '_还没有录入样本_'}\n`;
-    await fsp.writeFile(path.join(dirs.accounts, file), body, 'utf8').catch(() => {});
+    await putMirror(dirs.accounts, file, body);
   }
 
   for (const v of s.virals) {
-    const file = `${safeName(v.title)}.md`;
+    const file = `${v.id} ${safeName(v.title)}.md`;
     written.virals.add(file);
+    legacyChecks.push({ dir: dirs.virals, legacy: `${safeName(v.title)}.md`, file });
     const d = v.decompose || {};
     const dec = v.status === '已拆解'
       ? `## 五段拆解\n\n`
@@ -156,12 +178,13 @@ async function mirror(s) {
       + `- 原文：${v.url || '—'}\n\n`
       + `## 口播原文\n\n${v.copyText ? v.copyText : '_还没提取_'}\n\n`
       + dec;
-    await fsp.writeFile(path.join(dirs.virals, file), body, 'utf8').catch(() => {});
+    await putMirror(dirs.virals, file, body);
   }
 
   for (const r of s.drafts) {
-    const file = `${safeName(r.title)}.md`;
+    const file = `${r.id} ${safeName(r.title)}.md`;
     written.drafts.add(file);
+    legacyChecks.push({ dir: dirs.drafts, legacy: `${safeName(r.title)}.md`, file });
     const body = fm({
       id: r.id,
       from: r.viralId,
@@ -175,7 +198,7 @@ async function mirror(s) {
       + `- 字数：${r.chars || 0}（原文 ${r.srcChars || 0}，超出 ${ratioText(r)}）\n`
       + `- 角度：${r.angle || '—'}\n\n`
       + `## 成稿\n\n${r.text || ''}\n`;
-    await fsp.writeFile(path.join(dirs.drafts, file), body, 'utf8').catch(() => {});
+    await putMirror(dirs.drafts, file, body);
   }
 
   for (const m of s.materials) {
@@ -194,17 +217,35 @@ async function mirror(s) {
       + `- 来源：${m.source || '—'}\n`
       + `- 备注：${m.note || '—'}\n\n`
       + `## 文案\n\n${m.text || ''}\n`;
-    await fsp.writeFile(path.join(dirs.materials, file), body, 'utf8').catch(() => {});
+    await putMirror(dirs.materials, file, body);
   }
 
-  // 清理被删掉/改名的旧镜像
-  for (const [key, dir] of Object.entries(dirs)) {
-    let files = [];
-    try { files = await fsp.readdir(dir); } catch (_) { continue; }
-    for (const f of files) {
-      if (!f.endsWith('.md')) continue;
-      if (!written[key].has(f)) await fsp.unlink(path.join(dir, f)).catch(() => {});
+  // 只删「上次由本程序写过、这次不再生成」的文件（改名/删除的旧镜像）；
+  // 用户自己放进这些目录的 .md 不再被误删
+  if (oldManifest) {
+    for (const [key, dir] of Object.entries(dirs)) {
+      const prev = Array.isArray(oldManifest[key]) ? oldManifest[key] : [];
+      for (const f of prev) {
+        if (!written[key].has(f)) await fsp.unlink(path.join(dir, f)).catch(() => {});
+      }
     }
+  }
+  await writeMirrorManifest({
+    accounts: [...written.accounts],
+    virals: [...written.virals],
+    drafts: [...written.drafts],
+    materials: [...written.materials],
+  });
+
+  // 旧命名升级清理：旧文件与新文件逐字节相同才删（不动用户自己的文件）
+  for (const c of legacyChecks) {
+    if (c.legacy === c.file) continue;
+    const oldPath = path.join(c.dir, c.legacy);
+    try {
+      const a = await fsp.readFile(oldPath);
+      const b = await fsp.readFile(path.join(c.dir, c.file));
+      if (a.equals(b)) await fsp.unlink(oldPath);
+    } catch (_) { /* 没有旧文件 */ }
   }
 }
 

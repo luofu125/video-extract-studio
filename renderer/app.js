@@ -828,7 +828,8 @@ async function init() {
   if (verPill && info.appVersion) verPill.textContent = 'v' + info.appVersion;
 
   renderNav();
-  selectTool('info');
+  // --tool=xxx（主进程 did-finish-load 下发）可能已经先切过工具，别被默认的 info 覆盖回去
+  if (state.tool === 'info') selectTool('info');
   renderOutPath();
 
   // 底部保存位置行的「更改」按钮只挂一次
@@ -2921,7 +2922,7 @@ function onWbRefresh(d) {
   const bar = document.getElementById('wbRefreshBar');
   if (!bar) return;
   bar.hidden = false;
-  const idx = (d.index || 0) + 1;
+  const idx = d.index || 0;
   if (d.phase === 'ok') bar.textContent = `已刷新 ${idx}/${d.total}：${d.title}`;
   else if (d.phase === 'fail') bar.textContent = `失败 ${idx}/${d.total}：${d.title} · ${d.error}`;
   else bar.textContent = `正在刷新 ${idx}/${d.total}：${d.title}`;
@@ -3153,7 +3154,7 @@ function renderViralDetail(v) {
     if (bar) { bar.hidden = false; bar.classList.remove('err'); bar.textContent = '准备中…'; }
 
     // 先把当前编辑框里的内容存一下，否则自动提取会覆盖用户刚改的标题
-    await window.api.wbMutate({ action: 'viral.update', id: v.id, patch: collectPatch() });
+    await window.api.wbMutate({ action: 'viral.update', payload: { id: v.id, patch: collectPatch() } });
 
     const r = await window.api.wbAutoDecompose({ viralId: v.id });
     btn.disabled = false;
@@ -3967,7 +3968,9 @@ window.addEventListener('drop', async (e) => {
   el.dropVeil.hidden = true;
   const paths = [];
   for (const f of e.dataTransfer.files) {
-    if (f.path) paths.push(f.path);
+    // Electron 32+ 没有 File.path：由 preload 的 webUtils.getPathForFile 取真实路径
+    const p = window.api.pathForFile(f);
+    if (p) paths.push(p);
   }
   if (paths.length) await loadFiles(paths);
 });

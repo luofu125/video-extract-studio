@@ -22,7 +22,9 @@ const UA_PC = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
 const UA_MOBILE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) '
   + 'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
 
-const PARTITION = 'persist:resolve';
+// 不落盘的会话分区：只在内存里（原来 'persist:resolve' 会把 cookie/缓存写到 userData，越用越大）
+// 同一次运行内「第二次解析更快」的效果还在，退出即清
+const PARTITION = 'resolve';
 
 /* ------------------------------------------------------------------ *
  * 候选地址识别
@@ -194,8 +196,8 @@ async function resolveOnce(pageUrl, opts = {}) {
 
   const win = new BrowserWindow({
     show: false,
-    width: 1920,
-    height: 1080,
+    width: 1280,
+    height: 720,
     webPreferences: {
       partition: PARTITION,
       backgroundThrottling: false,

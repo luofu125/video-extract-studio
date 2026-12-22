@@ -212,7 +212,8 @@ GET {endpoint}?url=<encodeURIComponent(原始链接)>
 `openai-whisper`（此时才需要 `pip install -U openai-whisper`）。
 
 模型按名字匹配：`models/` 里放什么，界面的「模型」下拉框就列什么。
-默认随包的是 `ggml-small-q5_1.bin`（181 MB），中文效果和 fp16 的 small 基本一致。
+默认随包的是 `ggml-base-q5_1.bin`（约 60 MB）；`small`（181 MB）及以上模型不随包，
+在「在线更新 → 语音模型」里按需下载（`asr:downloadModel`）。
 
 线程数取 `min(16, CPU 核数)`。32 核实测：96 秒音频 7.7 秒跑完（默认 4 线程时 14.7 秒）。
 

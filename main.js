@@ -5,7 +5,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const fsp = fs.promises;
 const crypto = require('node:crypto');
-const { spawn, execFileSync } = require('node:child_process');
+const { spawn, execFile, execFileSync } = require('node:child_process');
 const { Readable } = require('node:stream');
 const { resolve: resolveUrl, resolveViaCustom, setCustomEndpoint, getCustomEndpoint, expand: expandUrl, pickUrl } = require('./resolver');
 const { resolveWithBrowser, canonicalPage } = require('./browser-resolver');
@@ -17,6 +17,9 @@ const { Updater } = require('./updater');
 
 // 解析完直接预览，不需要用户再点一次播放（必须在 app ready 之前设置）
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// Chromium 磁盘缓存封顶（默认没有上限，越用越大）
+app.commandLine.appendSwitch('disk-cache-size', String(50 * 1024 * 1024));
+app.commandLine.appendSwitch('media-cache-size', String(20 * 1024 * 1024));
 
 let win = null;
 let FFMPEG = 'ffmpeg';
@@ -45,6 +48,41 @@ function resolveBin(name) {
     if (first && fs.existsSync(first)) return first;
   } catch (_) { /* 未找到，回退到裸名 */ }
   return name;
+}
+
+/* ------------------------------------------------------------------ *
+ * 临时目录清理（asr-* / video-extract-* / wb-auto-*）
+ * 启动只清 24 小时前的残留（避免误删另一个正在运行的实例），退出时全清
+ * ------------------------------------------------------------------ */
+const TEMP_OWN_RE = /^(asr-|video-extract-|wb-auto-)/;
+
+async function cleanupTempDirs(maxAgeMs = 0) {
+  try {
+    const tmp = app.getPath('temp');
+    const names = await fsp.readdir(tmp);
+    const now = Date.now();
+    for (const n of names) {
+      if (!TEMP_OWN_RE.test(n)) continue;
+      const p = path.join(tmp, n);
+      try {
+        if (maxAgeMs > 0) {
+          const st = await fsp.stat(p);
+          if (now - st.mtimeMs < maxAgeMs) continue;
+        }
+        await fsp.rm(p, { recursive: true, force: true });
+      } catch (_) { /* 单个失败不影响其它 */ }
+    }
+  } catch (_) { /* 忽略 */ }
+}
+
+function cleanupTempDirsSync() {
+  try {
+    const tmp = app.getPath('temp');
+    for (const n of fs.readdirSync(tmp)) {
+      if (!TEMP_OWN_RE.test(n)) continue;
+      try { fs.rmSync(path.join(tmp, n), { recursive: true, force: true }); } catch (_) {}
+    }
+  } catch (_) { /* 忽略 */ }
 }
 
 /* ------------------------------------------------------------------ *
@@ -332,6 +370,10 @@ app.whenReady().then(() => {
   });
   updater.settle();
 
+  // 启动清理：24 小时前的临时目录残留 + 预览转封装缓存封顶（2GB LRU）
+  cleanupTempDirs(24 * 3600 * 1000).catch(() => {});
+  prunePreviewCache().catch(() => {});
+
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
@@ -341,15 +383,29 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
+app.on('before-quit', () => {
+  for (const s of asrSessions.values()) {
+    if (s && s.tmpDir) { try { fs.rmSync(s.tmpDir, { recursive: true, force: true }); } catch (_) {} }
+  }
+  cleanupTempDirsSync();
+});
+
 /* ------------------------------------------------------------------ *
  * IPC
  * ------------------------------------------------------------------ */
+let ffmpegVersionPromise = null;
+function ffmpegVersion() {
+  if (ffmpegVersionPromise) return ffmpegVersionPromise;
+  ffmpegVersionPromise = new Promise((resolve) => {
+    execFile(FFMPEG, ['-version'], { encoding: 'utf8', windowsHide: true, timeout: 10000 }, (err, stdout) => {
+      resolve(err ? '未检测到 ffmpeg' : String(stdout || '').split('\n')[0].trim());
+    });
+  });
+  return ffmpegVersionPromise;
+}
+
 ipcMain.handle('app:info', async () => {
-  let version = '';
-  try {
-    version = execFileSync(FFMPEG, ['-version'], { encoding: 'utf8', windowsHide: true })
-      .split('\n')[0].trim();
-  } catch (_) { version = '未检测到 ffmpeg'; }
+  const version = await ffmpegVersion();
 
   // 这里只做一次 existsSync，不跑子进程。
   // 版本号和站点数要起 yt-dlp（--list-extractors 约 3 秒），
@@ -431,7 +487,23 @@ function probeFile(file) {
   });
 }
 
-ipcMain.handle('probe:file', async (_e, file) => probeFile(file));
+/* 探测缓存：同一个文件（path+size+mtime 不变）只跑一次 ffprobe */
+const probeCache = new Map();
+const PROBE_CACHE_MAX = 100;
+ipcMain.handle('probe:file', async (_e, file) => {
+  try {
+    const st = await fsp.stat(file);
+    const key = `${file}|${st.size}|${st.mtimeMs}`;
+    const hit = probeCache.get(key);
+    if (hit) return hit;
+    const r = await probeFile(file);
+    probeCache.set(key, r);
+    while (probeCache.size > PROBE_CACHE_MAX) probeCache.delete(probeCache.keys().next().value);
+    return r;
+  } catch (_) {
+    return probeFile(file);
+  }
+});
 
 function normalizeProbe(json, file) {
   const streams = json.streams || [];
@@ -594,8 +666,32 @@ ipcMain.handle('task:cancel', async (_e, id) => {
  * ------------------------------------------------------------------ */
 const MEDIA_URL_RE = /\.(mp4|m4v|mov|webm|mkv|flv|ts|m3u8|mp3|m4a|aac|wav|flac|ogg)(\?|#|$)/i;
 
+/* 解析结果缓存：同一链接短时间内再次解析直接命中
+ * 直链 / 抖音 / 页面截流 / B 站的地址带签名时效 → 5 分钟；yt-dlp / 通用 / 自定义 → 6 小时 */
+const resolveCache = new Map();
+const RESOLVE_CACHE_MAX = 200;
+const RESOLVE_TTL_SIGNED = 5 * 60 * 1000;
+const RESOLVE_TTL_STABLE = 6 * 3600 * 1000;
+const RESOLVE_SIGNED_KINDS = new Set(['direct', 'douyin', 'browser', 'bilibili']);
+function cacheResolve(key, data) {
+  if (!key || !data) return;
+  const ttl = RESOLVE_SIGNED_KINDS.has(data.kind) ? RESOLVE_TTL_SIGNED : RESOLVE_TTL_STABLE;
+  resolveCache.set(key, { data, expires: Date.now() + ttl });
+  while (resolveCache.size > RESOLVE_CACHE_MAX) resolveCache.delete(resolveCache.keys().next().value);
+}
+
 ipcMain.handle('url:resolve', async (_e, text) => {
   const link = pickUrl(text) || String(text || '');
+
+  // 同一链接（整段分享文案也归一成同一个链接）重复解析 / 预览 / 下载，直接返回上次结果
+  const cacheKey = link.trim();
+  if (cacheKey) {
+    const c = resolveCache.get(cacheKey);
+    if (c && c.expires > Date.now()) return { ok: true, data: c.data };
+    if (c) resolveCache.delete(cacheKey);
+  }
+  const ok = (data) => { cacheResolve(cacheKey, data); return { ok: true, data }; };
+
   const host = (() => { try { return new URL(link).hostname; } catch (_) { return ''; } })();
 
   // 抖音的分享页已经彻底不给数据了，内置 HTTP 这条路只会白等 15 秒超时，
@@ -633,32 +729,35 @@ ipcMain.handle('url:resolve', async (_e, text) => {
   // 直链 / 抖音之外：先让 yt-dlp 试，它给的标题、清晰度、Referer 都比通用抓取准
   if (!isDouyin && !isDirect) {
     const hit = await tryYtdlp();
-    if (hit) return { ok: true, data: hit };
+    if (hit) return ok(hit);
   }
 
   const builtin = await tryBuiltin();
-  if (builtin) return { ok: true, data: builtin };
+  if (builtin) return ok(builtin);
 
-  // yt-dlp 还没试过的情形（直链或抖音）补一次
-  if (!ytdlpTried) {
-    const hit = await tryYtdlp();
-    if (hit) return { ok: true, data: hit };
+  // 页面内实时截流：让页面自己算签名，我们只负责在网络层截地址。
+  // 抖音走这条路最先（yt-dlp 要 cookie，放后面兜底）；直链不加载页面。
+  let pageError = '';
+  if (!isDirect) {
+    try {
+      // 注意：这里必须先抠出链接。用户粘的是整段分享文案（带中文、emoji、时间戳），
+      // 直接拼成 URL 会变成非法地址，页面加载失败。
+      const page = await canonicalPage(link, expandUrl);
+      if (!/^https?:\/\//i.test(page)) throw new Error('不是可加载的网页地址');
+      const data = await resolveWithBrowser(page, {
+        timeout: 45000,
+        onLog: (m) => console.log('[page] ' + m),
+      });
+      return ok(data);
+    } catch (e) {
+      pageError = e.message || String(e);
+    }
   }
 
-  // 页面内实时截流：让页面自己算签名，我们只负责在网络层截地址
-  let pageError = '';
-  try {
-    // 注意：这里必须先抠出链接。用户粘的是整段分享文案（带中文、emoji、时间戳），
-    // 直接拼成 URL 会变成非法地址，页面加载失败。
-    const page = await canonicalPage(link, expandUrl);
-    if (!/^https?:\/\//i.test(page)) throw new Error('不是可加载的网页地址');
-    const data = await resolveWithBrowser(page, {
-      timeout: 45000,
-      onLog: (m) => console.log('[page] ' + m),
-    });
-    return { ok: true, data };
-  } catch (e) {
-    pageError = e.message || String(e);
+  // yt-dlp 还没试过的情形（直链或抖音）补一次；抖音这时才轮到它
+  if (!ytdlpTried) {
+    const hit = await tryYtdlp();
+    if (hit) return ok(hit);
   }
 
   const trail = [
@@ -670,7 +769,7 @@ ipcMain.handle('url:resolve', async (_e, text) => {
   if (getCustomEndpoint()) {
     try {
       const data = await resolveViaCustom(text);
-      return { ok: true, data };
+      return ok(data);
     } catch (e2) {
       return { ok: false, error: `${trail}\n\n解析服务：${e2.message}` };
     }
@@ -691,8 +790,16 @@ ipcMain.handle('wb:state', async () => ({
   stages: wb.STAGES,
 }));
 
+/* 内容工作台的写入串行队列：load→改→save 必须排队，避免并发/长任务把旧快照整份写回 */
+let wbQueue = Promise.resolve();
+function wbSerialize(fn) {
+  const run = wbQueue.then(fn, fn);
+  wbQueue = run.then(() => {}, () => {});
+  return run;
+}
+
 /** 所有写操作集中在这里，保证 id 分配和落盘只有一处 */
-ipcMain.handle('wb:mutate', async (_e, { action, payload } = {}) => {
+ipcMain.handle('wb:mutate', async (_e, { action, payload } = {}) => wbSerialize(async () => {
   const s = wb.load();
   const p = payload || {};
   const now = new Date().toISOString();
@@ -860,7 +967,7 @@ ipcMain.handle('wb:mutate', async (_e, { action, payload } = {}) => {
 
   await wb.save(s);
   return { ok: true, state: s };
-});
+}));
 
 /** 提示词原文照抄，只替换占位符 */
 ipcMain.handle('wb:prompt', async (_e, { kind, viralId, angle, identity } = {}) => {
@@ -937,11 +1044,14 @@ ipcMain.handle('wb:refresh', async (event, { ids, auto, staleHours } = {}) => {
   let statCount = 0;
   let doneCount = 0;
   const errors = [];
+  // 本次刷新实际改动的字段（结束时按 id 合并进最新 state，不整份覆盖）
+  const patches = new Map();
 
   // 抖音：不请求，只标记一下，免得下次又白跑
   for (const v of dyItems) {
     v.refreshedAt = new Date().toISOString();
     v.refreshError = '抖音的点赞/收藏/转发是登录态数据，客户端读不到。互动数建议手动填一次；填过就不会被覆盖。';
+    patches.set(v.id, { refreshedAt: v.refreshedAt, refreshError: v.refreshError });
     doneCount++;
     send({ index: doneCount, total: list.length, title: v.title, phase: 'skip' });
   }
@@ -963,15 +1073,24 @@ ipcMain.handle('wb:refresh', async (event, { ids, auto, staleHours } = {}) => {
         const hasStat = ['like', 'comment', 'collect', 'share'].some((k) => typeof p[k] === 'number');
         Object.assign(v, p);
         // 顺手把「原文链接」洗成干净 URL，下次刷新就不用再抠一遍
-        if (target !== v.url) v.url = target;
+        const urlChanged = target !== v.url;
+        if (urlChanged) v.url = target;
         v.refreshedAt = new Date().toISOString();
         if (r.meta && r.meta.view) v.views = r.meta.view;
         v.refreshError = hasStat ? '' : '这个站点只给了标题/作者，没有互动数（不是所有平台都公开这些数据）';
+        patches.set(v.id, {
+          ...p,
+          ...(urlChanged ? { url: target } : {}),
+          ...(r.meta && r.meta.view ? { views: r.meta.view } : {}),
+          refreshedAt: v.refreshedAt,
+          refreshError: v.refreshError,
+        });
         okCount++;
         if (hasStat) statCount++;
         send({ index: doneCount, total: list.length, title: v.title, phase: 'ok', stats: hasStat });
       } else {
         v.refreshError = r.error;
+        patches.set(v.id, { refreshError: r.error });
         failCount++;
         errors.push(`${v.title}：${r.error}`);
         send({ index: doneCount, total: list.length, title: v.title, phase: 'fail', error: r.error });
@@ -981,10 +1100,21 @@ ipcMain.handle('wb:refresh', async (event, { ids, auto, staleHours } = {}) => {
 
   await Promise.all(Array.from({ length: Math.min(CONC, rest.length) }, worker));
 
-  await wb.save(s);
+  // 长任务（最多几十秒）期间用户可能改过别的条目：重新 load 最新 state，只按 id 合并本次刷新的字段
+  const merged = await wbSerialize(async () => {
+    const fresh = wb.load();
+    const byId = new Map(fresh.virals.map((x) => [x.id, x]));
+    for (const [id, patch] of patches) {
+      const t = byId.get(id);
+      if (t) Object.assign(t, patch);
+    }
+    await wb.save(fresh);
+    return fresh;
+  });
+
   return {
     ok: true,
-    state: s,
+    state: merged,
     refreshed: okCount,
     stats: statCount,
     skipped: dyItems.length,
@@ -1236,6 +1366,7 @@ ipcMain.handle('wb:autoDecompose', async (event, { viralId, model, lang } = {}) 
   if (!v) return { ok: false, error: '找不到这条爆款' };
 
   let tmpDir = '';
+  let transcript = '';
   try {
     // 1) 没有口播原文就自己搞一份
     if (!String(v.copyText || '').trim()) {
@@ -1304,6 +1435,7 @@ ipcMain.handle('wb:autoDecompose', async (event, { viralId, model, lang } = {}) 
 
       v.copyText = r.segments.map((x) => String(x.text || '').trim()).filter(Boolean).join('\n');
       if (!v.copyText) return { ok: false, error: '转录结果为空，可能这段视频没有人声' };
+      transcript = v.copyText;
       send({ stage: 'asr', label: `转录完成 · ${r.segments.length} 段` });
     }
 
@@ -1329,12 +1461,27 @@ ipcMain.handle('wb:autoDecompose', async (event, { viralId, model, lang } = {}) 
     v.status = '已拆解';
     v.decomposedAt = new Date().toISOString();
     v.decomposeModel = ai.model || '';
-    await wb.save(s);
+
+    // 长任务（下载+转录+AI）可能跑几分钟：不整份覆盖，重新 load 后只按 id 合并本次改的字段
+    const merged = await wbSerialize(async () => {
+      const fresh = wb.load();
+      const t = fresh.virals.find((x) => x.id === viralId);
+      if (t) {
+        // 新转录的原文只在用户没手填的情况下写回（不覆盖此期间的编辑）
+        if (transcript && !String(t.copyText || '').trim()) t.copyText = transcript;
+        t.decompose = { ...(t.decompose || {}), ...five };
+        t.status = '已拆解';
+        t.decomposedAt = v.decomposedAt;
+        t.decomposeModel = v.decomposeModel;
+        await wb.save(fresh);
+      }
+      return fresh;
+    });
 
     send({ stage: 'done', label: '完成' });
     return {
       ok: true,
-      state: s,
+      state: merged,
       filled: got,
       missing,
       // 被截断时五段往往只出来前两三段，得让用户知道是「模型说完了」还是「被砍了」
@@ -1473,6 +1620,63 @@ ipcMain.handle('path:saveTo', async (_e, { kind, name }) => {
 });
 
 /* ------------------------------------------------------------------ *
+ * 转录结果缓存：同一素材第二次「解析文案」= 0 等待
+ *   键：本地文件 path+size+mtime；远程下载后按内容 sha1；再拼 model+lang+task
+ *   文件：userData/cache/asr/<sha1(key)>.json，总量 ≤ 200 MB（按 mtime 的 LRU）
+ * ------------------------------------------------------------------ */
+const ASR_CACHE_MAX = 200 * 1024 * 1024;
+
+function asrCacheDir() { return path.join(app.getPath('userData'), 'cache', 'asr'); }
+function asrCacheFile(key) {
+  return path.join(asrCacheDir(), crypto.createHash('sha1').update(String(key)).digest('hex') + '.json');
+}
+
+function readAsrCache(key) {
+  if (!key) return null;
+  try {
+    const f = asrCacheFile(key);
+    const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+    if (!j || !Array.isArray(j.segments)) return null;
+    try { const now = new Date(); fs.utimesSync(f, now, now); } catch (_) {}
+    return j;
+  } catch (_) { return null; }
+}
+
+function pruneAsrCache() {
+  try {
+    const dir = asrCacheDir();
+    const files = fs.readdirSync(dir).map((n) => {
+      const f = path.join(dir, n);
+      try { const st = fs.statSync(f); return { f, size: st.size, mtime: st.mtimeMs }; } catch (_) { return null; }
+    }).filter(Boolean).sort((a, b) => b.mtime - a.mtime);
+    let total = 0;
+    for (const x of files) {
+      total += x.size;
+      if (total > ASR_CACHE_MAX) { try { fs.unlinkSync(x.f); } catch (_) {} }
+    }
+  } catch (_) { /* 还没有缓存目录 */ }
+}
+
+function writeAsrCache(key, val) {
+  if (!key) return;
+  try {
+    fs.mkdirSync(asrCacheDir(), { recursive: true });
+    fs.writeFileSync(asrCacheFile(key), JSON.stringify(val), 'utf8');
+    pruneAsrCache();
+  } catch (_) { /* 缓存写失败不影响主流程 */ }
+}
+
+function hashFileSha1(file) {
+  return new Promise((resolve) => {
+    const h = crypto.createHash('sha1');
+    const st = fs.createReadStream(file);
+    st.on('data', (d) => h.update(d));
+    st.on('end', () => resolve(h.digest('hex')));
+    st.on('error', () => resolve(''));
+  });
+}
+
+/* ------------------------------------------------------------------ *
  * 文案提取（whisper）
  * ------------------------------------------------------------------ */
 const asrSessions = new Map();
@@ -1484,6 +1688,22 @@ ipcMain.handle('asr:start', async (event, payload) => {
   const send = (data) => {
     if (!event.sender.isDestroyed()) event.sender.send('asr:progress', { id, ...data });
   };
+
+  // 缓存键：本地文件 = path+size+mtime；远程先用 URL 试一次，下载后再按内容 sha1 查
+  const suffix = `|${model}|${lang}|transcribe`;
+  let cacheKey = '';
+  if (!remote) {
+    try { const st = fs.statSync(src); cacheKey = `local:${src}|${st.size}|${st.mtimeMs}${suffix}`; } catch (_) { /* 没有缓存键 */ }
+  } else {
+    cacheKey = `url:${src}${suffix}`;
+  }
+  const cached = readAsrCache(cacheKey);
+  if (cached) {
+    const cSegs = cached.segments || [];
+    asrSessions.set(id, { tmpDir: '', wav: '', duration: cached.duration || 0, segments: cSegs, cacheKey });
+    send({ phase: 'done', percent: 100, total: cSegs.length, language: cached.language || lang });
+    return { ok: true, segments: cSegs, language: cached.language || lang, duration: cached.duration || 0, cached: true };
+  }
 
   const tmpDir = path.join(app.getPath('temp'), 'asr-' + id);
   await fsp.mkdir(tmpDir, { recursive: true }).catch(() => {});
@@ -1502,6 +1722,20 @@ ipcMain.handle('asr:start', async (event, payload) => {
         send({ phase: 'download', percent: tot ? (rec / tot) * 100 : 0, label: '下载视频' });
       });
       send({ phase: 'download', percent: 100, label: '下载视频' });
+
+      // 下载后按内容 sha1 再查一次：换了一条链接、同一个视频也能命中
+      const h = await hashFileSha1(localFile);
+      if (h) {
+        cacheKey = `sha1:${h}${suffix}`;
+        const hit2 = readAsrCache(cacheKey);
+        if (hit2) {
+          const hSegs = hit2.segments || [];
+          asrSessions.set(id, { tmpDir: '', wav: '', duration: hit2.duration || 0, segments: hSegs, cacheKey });
+          await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+          send({ phase: 'done', percent: 100, total: hSegs.length, language: hit2.language || lang });
+          return { ok: true, segments: hSegs, language: hit2.language || lang, duration: hit2.duration || 0, cached: true };
+        }
+      }
     }
 
     // 2) 时长（用来算转录进度）
@@ -1533,7 +1767,8 @@ ipcMain.handle('asr:start', async (event, payload) => {
 
     if (!r.ok) throw new Error(r.error);
 
-    asrSessions.set(id, { tmpDir, wav, duration, segments: r.segments });
+    asrSessions.set(id, { tmpDir, wav, duration, segments: r.segments, cacheKey });
+    writeAsrCache(cacheKey, { duration, language: r.language, segments: r.segments });
 
     send({ phase: 'done', percent: 100, total: r.segments.length, language: r.language });
     return { ok: true, segments: r.segments, language: r.language, duration };
@@ -1552,6 +1787,11 @@ ipcMain.handle('asr:translate', async (event, { id, model = 'small' }) => {
   const s = asrSessions.get(id);
   if (!s) return { ok: false, error: '会话已失效，请重新解析' };
 
+  const tKey = s.cacheKey ? `${s.cacheKey}|${model}|translate` : '';
+  const tHit = readAsrCache(tKey);
+  if (tHit) return { ok: true, segments: tHit.segments || [], cached: true };
+  if (!s.wav) return { ok: false, error: '这条字幕来自缓存（未保留音轨），要先重新点「解析文案」才能做双语' };
+
   try {
     send({ phase: 'translate', percent: 0, label: '翻译中' });
     const outJson = path.join(s.tmpDir, 'translate.json');
@@ -1565,6 +1805,7 @@ ipcMain.handle('asr:translate', async (event, { id, model = 'small' }) => {
       onProgress: (pct) => send({ phase: 'translate', percent: pct, label: '翻译中' }),
     });
     if (!r.ok) throw new Error(r.error);
+    writeAsrCache(tKey, { segments: r.segments });
     return { ok: true, segments: r.segments };
   } catch (e) {
     return { ok: false, error: e.message || String(e) };
@@ -1575,7 +1816,7 @@ ipcMain.handle('asr:dispose', async (_e, id) => {
   const s = asrSessions.get(id);
   if (!s) return false;
   asrSessions.delete(id);
-  fsp.rm(s.tmpDir, { recursive: true, force: true }).catch(() => {});
+  if (s.tmpDir) fsp.rm(s.tmpDir, { recursive: true, force: true }).catch(() => {});
   return true;
 });
 
@@ -1825,6 +2066,29 @@ ipcMain.handle('url:download', async (event, { id, url, audioUrl, headers, out, 
   }
 });
 
+/* 预览转封装缓存（%TEMP%\videoextract-preview）：只留最近用的，总量封顶 2 GB */
+const PREVIEW_CACHE_MAX = 2 * 1024 * 1024 * 1024;
+
+async function prunePreviewCache(keepFile) {
+  const dir = path.join(app.getPath('temp'), 'videoextract-preview');
+  let names = [];
+  try { names = await fsp.readdir(dir); } catch (_) { return; }
+  const files = [];
+  for (const n of names) {
+    if (!/\.mp4$/i.test(n)) continue;
+    const f = path.join(dir, n);
+    try { const st = await fsp.stat(f); files.push({ f, size: st.size, mtime: st.mtimeMs }); } catch (_) {}
+  }
+  files.sort((a, b) => b.mtime - a.mtime);
+  let total = 0;
+  for (const x of files) {
+    total += x.size;
+    if (total > PREVIEW_CACHE_MAX && x.f !== keepFile) {
+      try { await fsp.unlink(x.f); } catch (_) {}
+    }
+  }
+}
+
 /**
  * 预览用：把 HLS 转成本地 mp4 再交给 <video>。
  * 放在 temp 下，同一个链接只转一次（按 URL 哈希命名），切来切去不用重复等。
@@ -1840,7 +2104,10 @@ ipcMain.handle('media:remux', async (_e, { url, headers, duration } = {}) => {
 
   try {
     const st = await fsp.stat(out);
-    if (st.size > 1024) return { ok: true, path: out, cached: true };
+    if (st.size > 1024) {
+      try { const now = new Date(); await fsp.utimes(out, now, now); } catch (_) {}   // 命中就续期（LRU）
+      return { ok: true, path: out, cached: true };
+    }
   } catch (_) { /* 还没转 */ }
 
   const r = await hlsToFile(url, headers, out, Number(duration) || 0, null, null);
@@ -1848,5 +2115,6 @@ ipcMain.handle('media:remux', async (_e, { url, headers, duration } = {}) => {
     try { await fsp.unlink(out); } catch (_) { /* 清理 */ }
     return { ok: false, error: r.error };
   }
+  await prunePreviewCache(out).catch(() => {});
   return { ok: true, path: out };
 });

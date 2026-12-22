@@ -62,7 +62,7 @@ async function fetchToFileSingle(url, headers, outPath, signal, onBytes) {
 async function fetchToFile(url, headers, outPath, signal, onBytes, opts = {}) {
   const H = Object.assign({}, headers || {});
   const startThreads = opts.threads || 6;
-  const maxThreads = opts.maxThreads || 16;
+  const maxThreads = opts.maxThreads || 24;
 
   // 1. 探测大小 + Range 支持
   let size = 0;
@@ -94,7 +94,7 @@ async function fetchToFile(url, headers, outPath, signal, onBytes, opts = {}) {
   // 3. 切块：块大小按"扩容到最大线程时每线程仍有 4 块可抢"反推，
   //    否则扩容后新 worker 抢不到块，白开连接。
   const CHUNK = Math.max(
-    512 * 1024,
+    256 * 1024,
     Math.min(4 * 1024 * 1024, Math.ceil(size / (maxThreads * 4))),
   );
   const chunks = [];
@@ -180,8 +180,8 @@ async function fetchToFile(url, headers, outPath, signal, onBytes, opts = {}) {
       for (let i = 0; i < startThreads; i++) spawnOne();
 
       // 速度监控：慢节点自动扩容
-      // 快节点实测能到 40 MB/s，所以低于 6 MB/s 基本就是落到慢节点了
-      const SLOW = 6 * 1024 * 1024;
+      // 快节点实测能到 40 MB/s；阈值 1.5 MB/s（原来 6 MB/s 太保守，大量 1~6 MB/s 的节点永远不扩容）
+      const SLOW = 1.5 * 1024 * 1024;
       const watcher = setInterval(() => {
         if (closed || failed || cursor >= chunks.length) return;
         const elapsed = (Date.now() - startedAt) / 1000;
@@ -194,7 +194,7 @@ async function fetchToFile(url, headers, outPath, signal, onBytes, opts = {}) {
           startedAt = Date.now();
           bootBytes = done;
         }
-      }, 5000);
+      }, 2000);
       watcher.unref?.();
       active.push({ stop: () => clearInterval(watcher) });
     });

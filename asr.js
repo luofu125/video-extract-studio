@@ -141,7 +141,7 @@ function runWhisperCpp(o) {
   const base = outJson.replace(/\.json$/i, '');
   // whisper-cli 不会自己建目录，-of 的父目录必须事先存在
   try { fs.mkdirSync(path.dirname(outJson), { recursive: true }); } catch (_) { /* 已有 */ }
-  const threads = Math.max(4, Math.min(16, (os.cpus() || []).length || 4));
+  const threads = Math.max(4, Math.min(16, (typeof os.availableParallelism === 'function' ? os.availableParallelism() : (os.cpus() || []).length) || 4));
   const args = [
     '-m', mdl.path,
     '-f', aud.path,
@@ -150,7 +150,8 @@ function runWhisperCpp(o) {
     '-np',
     '-t', String(threads),
   ];
-  if (o.lang && o.lang !== 'auto') args.push('-l', o.lang);
+  // whisper-cli 的 -l 默认是 en：不传 -l 时「自动识别」和翻译都会按英文解码，所以 auto 也必须显式传
+  args.push('-l', (!o.lang || o.lang === 'auto') ? 'auto' : o.lang);
   if (o.task === 'translate') args.push('-tr');
 
   return new Promise((resolve) => {

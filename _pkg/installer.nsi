@@ -4,6 +4,10 @@
 !include "StrFunc.nsh"
 ${Using:StrFunc} StrStr
 
+; 用 LZMA solid 压缩：同内容安装包再小 10-20%（修改意见 B6）
+SetCompressor /SOLID lzma
+SetCompressorDictSize 64
+
 !define APP_NAME "视频提取 Studio"
 !define APP_EXE "视频提取 Studio.exe"
 !define APP_VERSION "2.1.0"

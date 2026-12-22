@@ -44,7 +44,7 @@
     ├─ resources\app.asar       界面与逻辑
     ├─ resources\bin\           ffmpeg.exe / ffprobe.exe / yt-dlp.exe
     ├─ resources\bin\whisper\   whisper-cli.exe 及其 DLL
-    └─ resources\models\        语音模型 ggml-small-q5_1.bin（190 MB）
+    └─ resources\models\        语音模型 ggml-base-q5_1.bin（约 60 MB；small 及以上首次用时在线下载）
 
   想换更准的模型：把 ggml-medium-*.bin 之类丢进 resources\models\，
   重新打开程序，界面里的「模型」下拉框会自动列出来。
