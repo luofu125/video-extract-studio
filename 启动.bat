@@ -6,10 +6,11 @@ rem 清除宿主环境残留变量，否则 electron.exe 会退化成纯 Node 运行
 set ELECTRON_RUN_AS_NODE=
 
 echo.
-echo   视频提取 Studio  -  内部测试版
+echo   拾帧 FrameGlean  -  开发模式（从源码启动）
 echo   ========================================
 echo.
 
+if exist "bin\ffmpeg.exe" goto RUN
 where ffmpeg >nul 2>nul
 if errorlevel 1 goto NOFFMPEG
 

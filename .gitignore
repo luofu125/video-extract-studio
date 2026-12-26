@@ -7,8 +7,21 @@ models/
 
 # 打包成品（发布用，解压即用，700MB+）
 视频提取 Studio/
-FrameGlean/
+/FrameGlean/
 FrameGlean.lnk
+
+# Android 构建缓存、本机配置与私钥
+/android/.gradle/
+/android/.kotlin/
+/android/.idea/
+/android/**/build/
+/android/**/.cxx/
+/android/local.properties
+/android/**/keystore.properties
+/android/**/*.keystore
+/android/**/*.jks
+/android/**/*.apk
+/android/**/*.aab
 视频提取 Studio.lnk
 
 # 构建产物

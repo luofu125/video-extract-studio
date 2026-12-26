@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.FrameGlean" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">#171310</item>
+        <item name="android:colorAccent">#FFB782</item>
+        <item name="android:navigationBarColor">#171310</item>
+        <item name="android:statusBarColor">#171310</item>
+    </style>
+</resources>

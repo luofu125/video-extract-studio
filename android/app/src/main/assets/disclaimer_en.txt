@@ -1,0 +1,43 @@
+## About this software
+This software is a local video-processing tool. It only provides local utilities such as link extraction, transcription, transcoding/editing and a content workbench; it does not provide any video hosting, download proxy or content service.
+
+## Usage
+Any commercial activity based on this software, including paid distribution, bundling or inclusion in a commercial service, is unrelated to the developer, who provides no endorsement, support or warranty for it.
+
+You must comply with the laws and regulations of your country or region; you bear full responsibility for any consequences of unlawful use of this software.
+
+## User responsibility
+You are responsible for confirming that using this software is legal in your country or region, and you bear independent legal responsibility for all your actions and their consequences.
+
+You are solely responsible for the copyright, licensing and compliance of any content you download, process or publish with this software; do not use it to infringe the copyright or other lawful rights of others.
+
+## Third-party content
+Third-party websites, platform APIs, links, media content and external resources accessed through this software are provided by third parties; the developer cannot and does not review or warrant their legality, accuracy, security or availability.
+
+Any data breach, property loss, account ban or other loss caused by third-party content shall be resolved between you and the third party; the developer bears no liability.
+
+## No warranty
+This software is provided "as is" and "as available", without any express or implied warranty, including but not limited to merchantability, fitness for a particular purpose, non-infringement, continuous availability, error-free operation or absence of security vulnerabilities.
+
+The developer does not guarantee that the software will meet your needs, or that its operation will be uninterrupted or error-free.
+
+## Limitation of liability
+To the maximum extent permitted by applicable law, the developer and all contributors shall not be liable for any direct, indirect, incidental, special, punitive or consequential damages arising from the use of or inability to use this software, including but not limited to data loss, device damage, business interruption, loss of profits or any resulting legal disputes, even if advised of the possibility of such damages.
+
+## Data collection & privacy
+This software does not collect or upload your files, links, subtitles, workbench data, configuration or logs; all such data stays on your device and is inaccessible to the developer.
+
+The software accesses external networks only when you use the corresponding features, e.g. contacting platforms when resolving links, GitHub when checking for updates, or model mirrors when downloading speech models.
+
+The software does not integrate any analytics or crash-reporting service.
+
+## License
+This software is released under GPL-3.0 with an attribution requirement: you may run, study, modify and distribute it under that license; when distributing the software or modified versions, you must state the original repository URL https://github.com/luofu125/frameglean and provide the source code under GPL-3.0 as well.
+
+Third-party components included in this software (ffmpeg-kit, whisper.cpp, AndroidX / Jetpack Compose, etc.) follow their own open-source licenses.
+
+## Changes
+This disclaimer may be revised with new versions; the version shipped with each release prevails.
+
+## Relationship with the license
+This disclaimer explains the nature, risks and liabilities of the software; it is not an additional term beyond GPL-3.0 (except the attribution requirement) and does not limit any rights granted by that license (run, copy, modify, distribute); where they conflict, GPL-3.0 prevails.
