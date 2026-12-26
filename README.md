@@ -4,11 +4,11 @@
 
 # 拾帧 FrameGlean
 
-面向 Windows 的本地视频处理桌面工具：链接提取、文案提取、常用转码剪辑与内容运营工作台。（原名 视频提取 Studio）
+面向 Windows 与 Android 的本地视频处理工具：链接提取、文案提取、常用转码剪辑与内容运营工作台。（原名 视频提取 Studio）
 
 [![Release](https://img.shields.io/github/v/release/luofu125/frameglean?style=flat-square&label=release)](https://github.com/luofu125/frameglean/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/luofu125/frameglean/total?style=flat-square&logo=github)](https://github.com/luofu125/frameglean/releases)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20x64-0078D4?style=flat-square&logo=windows&logoColor=white)](#下载)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20x64%20%C2%B7%20Android%208.0%2B%20arm64-0078D4?style=flat-square)](#下载)
 [![License](https://img.shields.io/github/license/luofu125/frameglean?style=flat-square)](LICENSE)
 
 [下载](#下载) · [功能](#功能) · [使用](#使用) · [从源码构建](#从源码构建) · [更新日志](CHANGELOG.md)
@@ -37,8 +37,11 @@
 | 平台 | 安装包 | 说明 |
 | --- | --- | --- |
 | Windows 10 / 11 x64 | 安装包（`.exe`）或免安装（`.zip`） | 安装版按用户安装到 `%LOCALAPPDATA%\Programs\FrameGlean`，带桌面与开始菜单快捷方式；免安装版解压即用，删目录即卸载。 |
+| Android 8.0+（arm64） | APK（`FrameGlean-<版本>-android-arm64.apk`） | 全功能版（24 个工具、链接提取、文案提取、内容工作台）。首次安装需在系统里允许「安装未知应用」。目前为自签名测试版，v2.3.0 在 [Release 页](https://github.com/luofu125/frameglean/releases) 以预发布形式提供，真机验收后转正。 |
 
-**首次运行**：程序未做数字签名，Windows SmartScreen 提示时点「更多信息」→「仍要运行」。
+**首次运行（Windows）**：程序未做数字签名，Windows SmartScreen 提示时点「更多信息」→「仍要运行」。
+
+**Android 安装**：把 APK 传到手机（数据线 / 微信文件传输助手等）→ 点击安装 → 允许「安装未知应用」→ 打开「拾帧 FrameGlean」。
 
 **卸载**：安装版在系统「应用和功能」里卸载；免安装版直接删除文件夹。配置保存在 `%APPDATA%\FrameGlean\config.json`（从旧版升级会自动迁移），工作台数据默认在 `文档\内容工作台\`。
 
@@ -73,6 +76,21 @@ makensis installer.nsi           # 生成安装包（需要 NSIS 3）
 
 `bin/`（ffmpeg、ffprobe、yt-dlp、whisper.cpp）与 `models/`（语音模型）不进版本库，构建前需按 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) 的目录结构放好。
 
+### Android
+
+需要 JDK 17、Android SDK（platform 35、build-tools 35.0.0）、NDK 28.2.13676358，工程在 `android/`（Kotlin + Jetpack Compose）。
+
+```bash
+cd android
+./gradlew assembleRelease        # 产出 app/build/outputs/apk/release/app-release.apk（arm64-v8a）
+./gradlew testDebugUnitTest      # 30 个单元测试（含 Robolectric Compose 冒烟）
+```
+
+- 签名配置在 `android/keystore.properties`（`storeFile` / `storePassword` / `keyAlias` / `keyPassword`），`release.keystore` 与 `keystore.properties` 均不入库；缺失时 release 构建自动退回未签名。
+- release APK 内置 `lib/arm64-v8a/`（ffmpeg-kit + `libframeglean_asr.so`）与 `assets/ggml-base-q5_1.bin`（base 语音模型），体积约 108 MB。
+- 其余语音模型（small 及以上）在应用内「在线更新」按需下载。
+- `android/app/build.gradle.kts` 的 `versionName` / `versionCode` 与桌面版同步维护（v2.3.0 = `20300`）。
+
 ## 更新日志
 
 见 [CHANGELOG.md](CHANGELOG.md)。
@@ -88,7 +106,7 @@ makensis installer.nsi           # 生成安装包（需要 NSIS 3）
 
 ## 免责声明
 
-- **软件性质**：本软件是一款本地视频处理桌面工具，仅提供链接提取、文案提取、转码剪辑与内容工作台等本地工具功能，不提供任何视频托管、下载代理或内容服务。
+- **软件性质**：本软件是一款本地视频处理工具，仅提供链接提取、文案提取、转码剪辑与内容工作台等本地工具功能，不提供任何视频托管、下载代理或内容服务。
 - **使用说明**：任何人基于本软件开展的商业活动（付费分发、捆绑销售或作为商业服务的组成部分）与本软件的开发者无关，开发者不为其提供背书、支持或担保。你须自行遵守所在国家或地区的法律法规，因违法使用本软件产生的后果由你自行承担。
 - **用户责任**：你应自行确认使用本软件在你所在国家或地区是合法的，并对使用本软件的全部行为及其后果独立承担法律责任。你通过本软件下载、处理、发布的任何内容，其版权、授权与合规性由你自行负责。
 - **第三方内容**：通过本软件访问的第三方网站、平台接口、链接、媒体内容及外部资源均由第三方提供，开发者无法也不会对其合法性、准确性、安全性和可用性进行审查或担保。因使用第三方内容导致的任何损失，由你与第三方自行解决。

@@ -1,5 +1,20 @@
 # Changelog
 
+## v2.3.0 — 2026-12-26（Android 首发 · 预发布）
+
+### 新增
+
+- **Android 全功能版**（`android/`，Kotlin + Jetpack Compose，包名 `com.luofu125.frameglean`，minSdk 26 / targetSdk 35，arm64-v8a）：24 个工具全部覆盖——内容工作台 4 页（爆款库 / 素材管理 / 对标账号 / 数据复盘）、链接提取（内置规则 + WebView 截流 + OkHttp 多线程 Range 下载）、17 个视频/分析工具（媒体信息、MD5、提取音频/帧/封面、压缩、格式转换、GIF、裁剪、旋转镜像、去水印、添加文字、画中画、剪辑、变速、配乐混音）、在线模型、关于。
+- 文案提取：whisper.cpp JNI（`libframeglean_asr.so`）+ 内置 `ggml-base-q5_1.bin`，其余模型应用内下载。
+- 中英文界面（`values/strings.xml` + `values-zh-rCN/strings.xml`），关于页可切换语言。
+- 30 个单元测试（MediaPlan / Workbench / Misc + Robolectric Compose 冒烟）。
+- Release 签名配置（`release.keystore` 与 `keystore.properties` 不入库）。
+
+### 说明
+
+- 本版先以 **预发布（pre-release）** 形式发布，只含 Android APK；真机验收通过后再转正或并入下一版。
+- Windows 资产沿用 v2.2.0，无改动。
+
 ## v2.2.0 — 2026-12-26
 
 ### 新增
