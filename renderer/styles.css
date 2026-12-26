@@ -1503,3 +1503,13 @@ textarea::placeholder{color:var(--md-outline)}
 .upd-bar{height:4px;border-radius:var(--shape-full);background:var(--md-surface-container-highest);overflow:hidden;margin-bottom:10px}
 .upd-bar i{display:block;height:100%;width:0;border-radius:var(--shape-full);background:var(--md-primary);transition:width .2s linear}
 .upd-dialog .ghost,.upd-dialog .primary{padding:9px 18px;font-size:var(--fs-footnote)}
+
+/* ---- 关于：语言切换 ---- */
+.langseg{display:inline-flex;gap:6px;flex:0 0 auto}
+.langseg button{
+  padding:6px 14px;border-radius:var(--shape-full);corner-shape:squircle;
+  font-size:var(--fs-caption1);font-weight:600;
+  color:var(--md-on-surface-variant);background:var(--md-surface-container-high);
+  transition:background var(--dur-mid) var(--ease-standard);
+}
+.langseg button.on{background:var(--md-primary);color:var(--md-on-primary)}

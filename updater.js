@@ -18,9 +18,9 @@ const { spawn } = require('node:child_process');
 const { EventEmitter } = require('node:events');
 const downloader = require('./downloader');
 
-const REPO = 'luofu125/video-extract-studio';
+const REPO = 'luofu125/frameglean';
 const API_LATEST = `https://api.github.com/repos/${REPO}/releases/latest`;
-const UA = 'VideoExtractStudio-Updater';
+const UA = 'FrameGlean-Updater';
 
 /* ---------- 版本比较（semver） ---------- */
 function parseVersion(s) {

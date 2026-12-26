@@ -1,11 +1,11 @@
-视频提取 Studio v2.0.0
+拾帧 FrameGlean v2.2.0
 ========================================
 
 解压后直接能用
-  解压这个 zip，进「视频提取 Studio」文件夹，双击 视频提取 Studio.exe。
+  解压这个 zip，进「FrameGlean」文件夹，双击 FrameGlean.exe。
   整个文件夹是免安装的绿色版：放在任何位置都能跑，不写注册表，
   删掉文件夹就是卸载。
-  配置存在 %APPDATA%\视频提取 Studio\config.json（几行 JSON）。
+  配置存在 %APPDATA%\FrameGlean\config.json（几行 JSON）。
 
   第一次双击如果弹出「Windows 已保护你的电脑」，
   点「更多信息」→「仍要运行」即可（未做数字签名）。
@@ -39,8 +39,8 @@
 
 
 文件夹里都是什么
-  视频提取 Studio\
-    ├─ 视频提取 Studio.exe      主程序
+  FrameGlean\
+    ├─ FrameGlean.exe      主程序
     ├─ resources\app.asar       界面与逻辑
     ├─ resources\bin\           ffmpeg.exe / ffprobe.exe / yt-dlp.exe
     ├─ resources\bin\whisper\   whisper-cli.exe 及其 DLL
@@ -63,7 +63,7 @@
 文件存在哪
   · 链接提取的视频、文案提取的字幕，各自记一个保存目录
   · 点界面底部的「更改」设置一次即变默认，之后不再弹框，随时还能改
-  · 记在 %APPDATA%\视频提取 Studio\config.json 的 videoDir / subDir
+  · 记在 %APPDATA%\FrameGlean\config.json 的 videoDir / subDir
 
 
 内容工作台（左侧「内容」分组）  把「刷对标 → 存爆款 → 拆结构 → 复刻文案 → 管素材 → 复盘」这条链路搬进来。

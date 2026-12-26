@@ -32,7 +32,7 @@ const MODELS_DIR = stageModels();
 
 packager({
   dir: ROOT,
-  name: '视频提取 Studio',
+  name: 'FrameGlean',
   platform: 'win32',
   arch: 'x64',
   icon: path.join(ROOT, 'build', 'icon.ico'),
@@ -40,7 +40,7 @@ packager({
   overwrite: true,
   asar: true,
   prune: true,
-  appVersion: '2.1.2',
+  appVersion: '2.2.0',
   // 直连 github 会 ECONNRESET，直接喂本地缓存的 electron zip
   electronZipDir: process.env.ELECTRON_ZIP_DIR || undefined,
   appCopyright: '小拙',
@@ -65,15 +65,16 @@ packager({
     /[\\/]models([\\/]|$)/,
     // 成品目录、快捷方式与打包输出目录，不进安装包
     /[\\/]视频提取 Studio[^\\/]*([\\/]|$)/,
+    /[\\/]FrameGlean[^\\/]*([\\/]|$)/,
     /[\\/]使用说明\.txt$/,
     /[\\/]图标\.png$/,
   ],
   win32metadata: {
     CompanyName: '小拙',
-    FileDescription: '视频提取 Studio',
-    ProductName: '视频提取 Studio',
-    InternalName: 'video-extract-studio',
-    OriginalFilename: '视频提取 Studio.exe',
+    FileDescription: '拾帧 FrameGlean',
+    ProductName: '拾帧 FrameGlean',
+    InternalName: 'frameglean',
+    OriginalFilename: 'FrameGlean.exe',
     LegalCopyright: '小拙',
   },
 })

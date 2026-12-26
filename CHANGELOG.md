@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.2.0 — 2026-12-26
+
+### 新增
+
+- 中英文界面切换：关于页新增「语言 / Language」（简体中文 / English），即时生效并记住选择（`config.json` 的 `language`）。
+- 关于页显示语言行；侧栏、工具页、表单、对话框、免责声明等全部界面文案支持英文。
+
+### 变更
+
+- 项目更名为 **拾帧 FrameGlean**（原名 视频提取 Studio）：可执行文件 `FrameGlean.exe`、安装目录 `%LOCALAPPDATA%\Programs\FrameGlean`、用户数据目录 `%APPDATA%\FrameGlean`（首次启动自动迁移旧 `config.json`）、AppUserModelID `com.luofu125.frameglean`、发布资产前缀 `FrameGlean-`。
+- GitHub 仓库更名为 `luofu125/frameglean`（旧地址自动重定向）。
+
 ## v2.1.2 — 2026-12-22
 
 ### 修复

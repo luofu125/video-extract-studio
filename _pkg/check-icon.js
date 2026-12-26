@@ -2,7 +2,7 @@
 const ResEdit = require('resedit');
 const fs = require('node:fs');
 
-const EXE = String.raw`E:\视频提取\视频提取 Studio\视频提取 Studio.exe`;
+const EXE = String.raw`E:\视频提取\FrameGlean\FrameGlean.exe`;
 const exe = ResEdit.NtExecutable.from(fs.readFileSync(EXE), { ignoreCert: true });
 const res = ResEdit.NtExecutableResource.from(exe);
 

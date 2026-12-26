@@ -820,6 +820,11 @@ function boot() {
 async function init() {
   const info = await window.api.info();
   state.appInfo = info;
+  // 界面语言：config.json 的 language（'zh' | 'en'），默认中文
+  try {
+    const cfg = await window.api.getConfig();
+    if (window.i18n) window.i18n.setLang(cfg && cfg.language === 'en' ? 'en' : 'zh');
+  } catch (_) { /* 读不到就默认中文 */ }
   const ver = (info.version || '').replace(/\s+/g, ' ').replace(/^ffmpeg\s+version\s+/i, '');
   el.ffVersion.textContent = 'ffmpeg ' + ver.slice(0, 44);
   el.envInfo.textContent = info.ffmpeg;
@@ -933,7 +938,7 @@ function renderForm() {
  * 关于
  * ================================================================== */
 const ABOUT_LINKS = [
-  { name: '项目', url: 'https://github.com/luofu125/video-extract-studio', icon: 'about' },
+  { name: '项目', url: 'https://github.com/luofu125/frameglean', icon: 'about' },
   { name: 'ffmpeg / ffprobe', url: 'https://ffmpeg.org/', icon: 'frame' },
   { name: 'yt-dlp', url: 'https://github.com/yt-dlp/yt-dlp', icon: 'cloud' },
   { name: 'whisper.cpp', url: 'https://github.com/ggml-org/whisper.cpp', icon: 'subtitle' },
@@ -957,7 +962,7 @@ const DISCLAIMER = [
   ['数据收集与隐私',
     '本软件不会收集或上传你的文件、链接、字幕、工作台数据、配置或日志，这些数据仅保存在你的设备本地，开发者无法获取。\n\n本软件只会在你使用相应功能时访问外部网络，例如解析链接时访问对应平台、更新 yt-dlp 时访问 GitHub、下载语音模型时访问模型镜像，或使用 AI 拆解时访问你配置的服务。\n\n本软件未集成任何数据统计或崩溃上报服务。'],
   ['开源协议',
-    '本软件以 GPL-3.0 协议开源，并附有署名要求：你可以依该协议运行、研究、修改和分发本软件；分发本软件或其修改版本时，须标明原仓库地址 https://github.com/luofu125/video-extract-studio ，并同样以 GPL-3.0 协议提供源代码。\n\n本软件包含的第三方组件（ffmpeg、ffprobe、yt-dlp、whisper.cpp、Electron 等）分别遵循其各自的开源协议。'],
+    '本软件以 GPL-3.0 协议开源，并附有署名要求：你可以依该协议运行、研究、修改和分发本软件；分发本软件或其修改版本时，须标明原仓库地址 https://github.com/luofu125/frameglean ，并同样以 GPL-3.0 协议提供源代码。\n\n本软件包含的第三方组件（ffmpeg、ffprobe、yt-dlp、whisper.cpp、Electron 等）分别遵循其各自的开源协议。'],
   ['声明变更',
     '本声明可能随版本更新而修订，以每个版本附带的内容为准。'],
   ['与开源协议的关系',
@@ -986,7 +991,7 @@ function renderAbout() {
     <div class="about">
       <div class="about-hero">
         <img class="about-icon" src="../assets/icon.png" alt="" draggable="false">
-        <div class="about-name">视频提取 Studio</div>
+        <div class="about-name">拾帧 FrameGlean</div>
         <div class="about-badges">
           <span class="about-badge ver">v${escapeHtml(ver)}</span>
           <span class="about-badge lic">GPL-3.0</span>
@@ -1010,6 +1015,18 @@ function renderAbout() {
         </div>
       </div>
 
+      <div class="about-sec-title">语言 / Language</div>
+      <div class="about-group">
+        <div class="about-row about-row-static">
+          <span class="about-ic">${svg(I.text)}</span>
+          <span class="about-txt"><b>界面语言</b><em>中文 · English</em></span>
+          <div class="langseg" id="langSeg">
+            <button type="button" data-lang="zh">中文</button>
+            <button type="button" data-lang="en">English</button>
+          </div>
+        </div>
+      </div>
+
       <div class="about-sec-title">更多</div>
       <div class="about-group">${rows}</div>
 
@@ -1028,7 +1045,24 @@ function renderAbout() {
     window.api.getConfig().then((c) => { sw.checked = c.autoCheckUpdate !== false; }).catch(() => {});
     sw.onchange = () => window.api.setConfig({ autoCheckUpdate: sw.checked });
   }
+  const seg = $('langSeg');
+  if (seg) {
+    const cur = (window.i18n && window.i18n.getLang()) || 'zh';
+    seg.querySelectorAll('button').forEach((b) => {
+      b.classList.toggle('on', b.dataset.lang === cur);
+      b.onclick = () => setLanguage(b.dataset.lang);
+    });
+  }
   updSyncAbout();
+}
+
+/** 切换界面语言：立即生效 + 存 config.json + 重渲染侧栏与当前页 */
+async function setLanguage(lang) {
+  const l = lang === 'en' ? 'en' : 'zh';
+  if (window.i18n) window.i18n.setLang(l);
+  try { await window.api.setConfig({ language: l }); } catch (_) { /* ignore */ }
+  renderNav();
+  selectTool(state.tool);
 }
 
 /* ---------- 更新状态与对话框 ---------- */

@@ -1,22 +1,22 @@
 <div align="center">
 
-<img src="assets/icon.png" alt="视频提取 Studio" width="88">
+<img src="assets/icon.png" alt="拾帧 FrameGlean" width="88">
 
-# 视频提取 Studio
+# 拾帧 FrameGlean
 
-面向 Windows 的本地视频处理桌面工具：链接提取、文案提取、常用转码剪辑与内容运营工作台。
+面向 Windows 的本地视频处理桌面工具：链接提取、文案提取、常用转码剪辑与内容运营工作台。（原名 视频提取 Studio）
 
-[![Release](https://img.shields.io/github/v/release/luofu125/video-extract-studio?style=flat-square&label=release)](https://github.com/luofu125/video-extract-studio/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/luofu125/video-extract-studio/total?style=flat-square&logo=github)](https://github.com/luofu125/video-extract-studio/releases)
+[![Release](https://img.shields.io/github/v/release/luofu125/frameglean?style=flat-square&label=release)](https://github.com/luofu125/frameglean/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/luofu125/frameglean/total?style=flat-square&logo=github)](https://github.com/luofu125/frameglean/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20x64-0078D4?style=flat-square&logo=windows&logoColor=white)](#下载)
-[![License](https://img.shields.io/github/license/luofu125/video-extract-studio?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/github/license/luofu125/frameglean?style=flat-square)](LICENSE)
 
 [下载](#下载) · [功能](#功能) · [使用](#使用) · [从源码构建](#从源码构建) · [更新日志](CHANGELOG.md)
 
 </div>
 
 <p align="center">
-  <img alt="视频提取 Studio 界面" src="snapshots/preview.png" width="92%">
+  <img alt="拾帧 FrameGlean 界面" src="snapshots/preview.png" width="92%">
 </p>
 
 ## 功能
@@ -26,20 +26,21 @@
 - **文案提取**：内置 whisper.cpp 离线语音识别，输出带时间轴的字幕，支持双语对照与模型在线下载。
 - **内容工作台**：爆款库、素材管理看板、对标账号、数据复盘；数据落在本地 `state.json` 与 Markdown 镜像。
 - **应用内更新**：关于页可检查更新；安装版自动下载、校验并静默升级，便携版跳转发布页。
+- **中英文界面**：关于页可切换 简体中文 / English，即时生效。
 - **全部本地完成**：ffmpeg、ffprobe、yt-dlp、whisper.cpp 全部内置，不依赖外部运行环境，不联网也能用。
 - **FlClash / prism_ui 设计语言**：Material You 暗色色板（铜色 `#CE8B59` 种子经 HCT 生成）、表面 4 级层级、超椭圆圆角、M3 曲线与弹簧动效。
 
 ## 下载
 
-从 [GitHub Releases](https://github.com/luofu125/video-extract-studio/releases/latest) 获取最新版本。
+从 [GitHub Releases](https://github.com/luofu125/frameglean/releases/latest) 获取最新版本。
 
 | 平台 | 安装包 | 说明 |
 | --- | --- | --- |
-| Windows 10 / 11 x64 | 安装包（`.exe`）或免安装（`.zip`） | 安装版按用户安装到 `%LOCALAPPDATA%\Programs\VideoExtractStudio`，带桌面与开始菜单快捷方式；免安装版解压即用，删目录即卸载。 |
+| Windows 10 / 11 x64 | 安装包（`.exe`）或免安装（`.zip`） | 安装版按用户安装到 `%LOCALAPPDATA%\Programs\FrameGlean`，带桌面与开始菜单快捷方式；免安装版解压即用，删目录即卸载。 |
 
 **首次运行**：程序未做数字签名，Windows SmartScreen 提示时点「更多信息」→「仍要运行」。
 
-**卸载**：安装版在系统「应用和功能」里卸载；免安装版直接删除文件夹。配置保存在 `%APPDATA%\视频提取 Studio\config.json`，工作台数据默认在 `文档\内容工作台\`。
+**卸载**：安装版在系统「应用和功能」里卸载；免安装版直接删除文件夹。配置保存在 `%APPDATA%\FrameGlean\config.json`（从旧版升级会自动迁移），工作台数据默认在 `文档\内容工作台\`。
 
 ## 使用
 
@@ -56,8 +57,8 @@
 需要 [Node.js](https://nodejs.org/) 20+ 与 Windows 10 / 11 x64。
 
 ```bash
-git clone https://github.com/luofu125/video-extract-studio.git
-cd video-extract-studio
+git clone https://github.com/luofu125/frameglean.git
+cd frameglean
 npm install
 npm start
 ```
@@ -65,7 +66,7 @@ npm start
 打包：
 
 ```bash
-cd _pkg && node pack.js          # 产出 dist/视频提取 Studio-win32-x64/
+cd _pkg && node pack.js          # 产出 dist/FrameGlean-win32-x64/
 python make-zip.py               # 生成免安装 zip
 makensis installer.nsi           # 生成安装包（需要 NSIS 3）
 ```
@@ -83,7 +84,7 @@ makensis installer.nsi           # 生成安装包（需要 NSIS 3）
 
 ## 许可
 
-以 [GPL-3.0](LICENSE) 协议发布，并附有署名要求：分发本软件或其修改版本时，须标明原仓库地址 https://github.com/luofu125/video-extract-studio ，并同样以 GPL-3.0 协议提供源代码。
+以 [GPL-3.0](LICENSE) 协议发布，并附有署名要求：分发本软件或其修改版本时，须标明原仓库地址 https://github.com/luofu125/frameglean ，并同样以 GPL-3.0 协议提供源代码。
 
 ## 免责声明
 

@@ -1,4 +1,4 @@
-# 视频提取 Studio
+# 拾帧 FrameGlean
 
 一个面向 Windows 的本地视频处理桌面工具：链接提取、文案提取、常用转码剪辑与内容运营工作台。
 全部转码由本地 ffmpeg 完成，不依赖任何外部运行环境。
@@ -40,8 +40,8 @@
 
 ## 快速开始
 
-**已打包的成品**在 `E:\视频提取\`，双击里面的 `视频提取 Studio.lnk` 或
-`视频提取 Studio\视频提取 Studio.exe` 即可，不需要 Node 环境。
+**已打包的成品**在 `E:\视频提取\`，双击里面的 `FrameGlean.lnk` 或
+`FrameGlean\FrameGlean.exe` 即可，不需要 Node 环境。
 
 源码状态下调试，双击 **`启动.bat`**。首次运行会自动安装 Electron 运行环境（约 1–2 分钟），之后秒开。
 
@@ -182,7 +182,7 @@ GET {endpoint}?url=<encodeURIComponent(原始链接)>
 也可以是纯文本（里面含一个 http 链接即可）
 ```
 
-配置保存在 `%APPDATA%\video-extract-studio\config.json`。前两级都失败时才回退到该服务，各层的错误会一起返回，便于定位是哪一层的问题。
+配置保存在 `%APPDATA%\FrameGlean\config.json`。前两级都失败时才回退到该服务，各层的错误会一起返回，便于定位是哪一层的问题。
 
 **几个实际限制：**
 
@@ -561,7 +561,7 @@ E:\视频提取\            仓库根（源码 + 成品）
 ├── package.json
 ├── _pkg/                打包脚本（pack.js / make-zip.py）
 ├── _test/               自检脚本与截图（不进安装包）
-├── 视频提取 Studio/     打包成品（不进版本库）
+├── FrameGlean/     打包成品（不进版本库）
 ├── 使用说明.txt
 └── 图标.png
 ```
@@ -581,7 +581,7 @@ PNG 压缩的 RT_ICON，16~128 塞 PNG 会让资源管理器/任务栏回退成�
 ### 打包
 
 ```bash
-npm run dist      # 产出 dist/视频提取 Studio-win32-x64/
+npm run dist      # 产出 dist/FrameGlean-win32-x64/
 ```
 
 用 `@electron/packager`，`--asar` 打成一个包、`prune` 剔掉 devDependencies。

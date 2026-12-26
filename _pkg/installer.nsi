@@ -8,23 +8,23 @@ ${Using:StrFunc} StrStr
 SetCompressor /SOLID lzma
 SetCompressorDictSize 64
 
-!define APP_NAME "视频提取 Studio"
-!define APP_EXE "视频提取 Studio.exe"
-!define APP_VERSION "2.1.2"
+!define APP_NAME "拾帧 FrameGlean"
+!define APP_EXE "FrameGlean.exe"
+!define APP_VERSION "2.2.0"
 !define APP_PUBLISHER "小拙"
-!define APP_ID "VideoExtractStudio"
-!define APP_URL "https://github.com/luofu125/video-extract-studio"
+!define APP_ID "FrameGlean"
+!define APP_URL "https://github.com/luofu125/frameglean"
 !define APP_REG_UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}"
 
 Var UpdateFromPid
 
 Name "${APP_NAME}"
-OutFile "E:/涌现/发布/VideoExtractStudio-${APP_VERSION}-windows-amd64-setup.exe"
-InstallDir "$LOCALAPPDATA\Programs\VideoExtractStudio"
+OutFile "E:/涌现/发布/FrameGlean-${APP_VERSION}-windows-amd64-setup.exe"
+InstallDir "$LOCALAPPDATA\Programs\FrameGlean"
 InstallDirRegKey HKCU "Software\${APP_ID}" "InstallDir"
 RequestExecutionLevel user
 
-VIProductVersion "2.1.2.0"
+VIProductVersion "2.2.0.0"
 VIAddVersionKey "ProductName" "${APP_NAME}"
 VIAddVersionKey "FileDescription" "${APP_NAME} 安装程序"
 VIAddVersionKey "CompanyName" "${APP_PUBLISHER}"
@@ -77,7 +77,7 @@ Section "安装 ${APP_NAME}" SecInstall
   SectionIn RO
   Call WaitForOldProcess
   SetOutPath "$INSTDIR"
-  File /r "..\视频提取 Studio\*"
+  File /r "..\FrameGlean\*"
   CreateDirectory "$SMPROGRAMS\${APP_NAME}"
   CreateShortcut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
   CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0

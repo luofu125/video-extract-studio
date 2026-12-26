@@ -347,9 +347,20 @@ app.whenReady().then(() => {
   // 系统是浅色时会在深色界面里弹出一块白，必须显式压成 dark。
   nativeTheme.themeSource = 'dark';
 
-  if (process.platform === 'win32') app.setAppUserModelId('com.luofu125.videoextract');
+  if (process.platform === 'win32') app.setAppUserModelId('com.luofu125.frameglean');
   FFMPEG = resolveBin('ffmpeg');
   FFPROBE = resolveBin('ffprobe');
+
+  // v2.2.0 改名：旧数据目录（视频提取 Studio）→ FrameGlean，首次启动迁移 config.json
+  try {
+    const newDir = app.getPath('userData');
+    const oldDir = path.join(app.getPath('appData'), '视频提取 Studio');
+    if (oldDir !== newDir && fs.existsSync(oldDir) && !fs.existsSync(path.join(newDir, 'config.json'))) {
+      fs.mkdirSync(newDir, { recursive: true });
+      const oldCfg = path.join(oldDir, 'config.json');
+      if (fs.existsSync(oldCfg)) fs.copyFileSync(oldCfg, path.join(newDir, 'config.json'));
+    }
+  } catch (_) { /* 迁移失败不影响启动 */ }
   registerMediaProtocol();
   registerStreamProtocol();
 
@@ -1514,7 +1525,7 @@ function writeConfig(c) {
 
 ipcMain.handle('config:get', async () => {
   const c = readConfig();
-  return { customEndpoint: c.customEndpoint || '', autoCheckUpdate: c.autoCheckUpdate !== false };
+  return { customEndpoint: c.customEndpoint || '', autoCheckUpdate: c.autoCheckUpdate !== false, language: c.language === 'en' ? 'en' : 'zh' };
 });
 
 ipcMain.handle('config:set', async (_e, patch) => {
@@ -1565,7 +1576,7 @@ ipcMain.handle('updater:state', async () => (updater ? updater.state : { status:
 
 ipcMain.handle('updater:open-release', async () => {
   const url = (updater && updater.release && updater.release.htmlUrl)
-    || 'https://github.com/luofu125/video-extract-studio/releases/latest';
+    || 'https://github.com/luofu125/frameglean/releases/latest';
   await shell.openExternal(url);
   return true;
 });

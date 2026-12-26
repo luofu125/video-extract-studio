@@ -7,6 +7,8 @@ models/
 
 # 打包成品（发布用，解压即用，700MB+）
 视频提取 Studio/
+FrameGlean/
+FrameGlean.lnk
 视频提取 Studio.lnk
 
 # 构建产物
